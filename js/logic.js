@@ -1,9 +1,10 @@
 /* Pure training logic. D = {p: profile, h: history, newest first}. No DOM, no storage. */
 import {S,F,X,PLAN,KEYS} from './program.js';
+import {ITEMS,GEAR,INSTEAD,can,met,word} from './gear.js';
 const DAY=864e5;
 export const num=v=>Math.max(0,Math.min(9999,Math.round(Number(v)||0)));
 export const clone=o=>JSON.parse(JSON.stringify(o));
-export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5}});
+export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null});
 
 export const kg=v=>Math.max(0,Math.min(200,Math.round((Number(v)||0)*4)/4));
 const nums=a=>(Array.isArray(a)?a:[]).slice(0,60).map(v=>v==null?null:num(v));
@@ -16,10 +17,11 @@ export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};
   for(const k of KEYS)S[k].st.forEach((_,i)=>{const v=d.best?.[k+':'+i];if(v!=null)p.best[k+':'+i]=num(v)});
   for(const k in F)p.base[k]=num(d.base?.[k]);
   for(const k in p.w)if(d.w?.[k]!=null)p.w[k]=kg(d.w[k]);
+  if(Array.isArray(d.gear))p.gear=Object.keys(ITEMS).filter(k=>d.gear.includes(k));
   if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
   p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[num(m.step)]&&stamp(m.at)).map(m=>({k:m.k,step:num(m.step),at:stamp(m.at)}));
   const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:(Array.isArray(r.done)?r.done:[]).filter(known).map(item)};
-    for(const k of PLAN[q.ph][1][q.d]){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;p.draft=q}
+    for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)])){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;p.draft=q}
   return p}
 export const tidyHist=h=>(Array.isArray(h)?h:[]).filter(s=>s&&/^[\w-]{1,40}$/.test(s.id)&&stamp(s.at)&&Object.hasOwn(PLAN,s.ph)).map(s=>({id:s.id,at:stamp(s.at),ph:s.ph,d:num(s.d)%3,min:num(s.min),items:(Array.isArray(s.items)?s.items:[]).filter(known).map(item)})).sort((a,b)=>b.at-a.at);
 
@@ -28,8 +30,15 @@ export const owned=(D,k)=>idx(D,k)>=S[k].st.length;
 export const week=(D,now=Date.now())=>Math.max(0,Math.floor((now-D.p.block)/(7*DAY)))%4+1;
 export const passed=D=>KEYS.reduce((n,k)=>n+idx(D,k),0);
 export const TOTAL=KEYS.reduce((n,k)=>n+S[k].st.length,0);
+/* Which gear list an exercise uses: the build-up version when the person can't do one rep yet. */
+const gkey=(D,k)=>F[k]&&num(D.p.base[k])<1?k+'0':k;
+/* The highest step at or below i that the person has equipment for, or -1. */
+const reach=(D,k,i)=>{while(i>=0&&!can(D.p.gear,k,i))i--;return i};
+export const usable=(D,k)=>S[k]?reach(D,k,Math.min(idx(D,k),S[k].st.length-1))>=0:can(D.p.gear,gkey(D,k),0);
+export const needs=(D,k,step=0)=>GEAR[gkey(D,k)][step].map(n=>word(D.p.gear,n));
+const lacking=(D,k,i)=>word(D.p.gear,GEAR[gkey(D,k)][i].find(n=>!met(D.p.gear,n))).t;
 export function suggest(D){const b=D.p.base;
-  if(Object.keys(F).some(k=>b[k]<F[k].goal))return'1';
+  if(Object.keys(F).some(k=>b[k]<F[k].goal&&usable(D,k)))return'1';
   if(!owned(D,'muscleup')||idx(D,'hspu')<6)return'2a';if(!owned(D,'backlever'))return'2b';
   if(!owned(D,'frontlever'))return'3a';return owned(D,'planche')?'3c':'3b'}
 export const secs=b=>b<=5?2:Math.max(3,Math.round(b*.65));
@@ -47,6 +56,7 @@ export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
   }else{const s=S[k],own=owned(D,k);let i=own?s.st.length-1:idx(D,k),warn='';
     const b0=D.p.best[k+':'+i];
     if(!own&&i>0&&s.st[i][4]==='hold'&&b0!=null&&b0<3){warn=`Your best on “${s.st[i][0]}” is under 3 s, so train this step and test that one once a week.`;i--}
+    const g=reach(D,k,i);if(g>=0&&g<i){const l=lacking(D,k,i);warn=`“${s.st[i][0]}” needs equipment you don’t have (${l[0].toLowerCase()+l.slice(1)}), so train this step for now.`;i=g}
     const [name,pass,pv,unit,kind,sets,t,how]=s.st[i],b=D.p.best[k+':'+i];
     r={k,step:i,name,unit,kind,sets,t,how,pv:own||warn?0:pv,goal:own?'You own this. One light session a week keeps it.':'Pass mark: '+pass,side:/per (side|leg|arm)/.test(pass+how)?'each '+/per (side|leg|arm)/.exec(pass+how)[1]:'',warn,own};
     if(kind==='hold'&&b==null&&/best/.test(how)&&!own)r.warn=r.warn||'Test your best hold first, so your times fit you.';
@@ -59,7 +69,13 @@ export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
   if(light&&r.kind!=='bal')r.sets=Math.ceil(r.sets/2);
   return r}
 export const session=D=>D.p.draft||{ph:D.p.phase,d:D.p.next,log:{},tick:{},done:[]};
-export const keysOf=s=>PLAN[s.ph][1][s.d];
+/* The session's exercises, fitted to the person's equipment. cuts = [{k, to, need}] says what changed. */
+export function fit(D,s=session(D)){const keys=[],cuts=[],plan=PLAN[s.ph][1][s.d],add=k=>{if(!keys.includes(k))keys.push(k)};
+  for(const k of plan){if(usable(D,k)||s.log[k]?.some(v=>v!=null)){add(k);continue}
+    const to=INSTEAD[k]&&usable(D,INSTEAD[k])?INSTEAD[k]:null,i=S[k]?Math.min(idx(D,k),S[k].st.length-1):0;cuts.push({k,to,need:lacking(D,k,i)});if(to)add(to)}
+  for(const k in s.log)if(s.log[k]?.some(v=>v!=null))add(k);
+  return{keys,cuts}}
+export const keysOf=(D,s)=>fit(D,s).keys;
 export const countSets=s=>[...Object.values(s.log),...(s.done||[]).map(i=>i.sets)].flat().filter(v=>v!=null).length;
 const pack=(D,k,l,now)=>{const r=rx(D,k,now);return{k,step:r.step,unit:r.unit,t:r.t,n:r.sets,sets:l.filter(v=>v!=null),...(r.w!=null?{w:r.w}:{})}};
 
@@ -71,7 +87,7 @@ export function moveDown(D,k){const o=idx(D,k);if(!o)return;D.p.steps[k]=o-1;con
 
 /* Close the session. Returns {rec, prs} or null when nothing was logged. */
 export function finish(D,now=Date.now()){const d=D.p.draft;if(!d)return null;
-  const items=[...(d.done||[])];for(const k of keysOf(d)){const l=d.log[k];if(l?.some(v=>v!=null))items.push(pack(D,k,l,now))}
+  const items=[...(d.done||[])];for(const k of keysOf(D,d)){const l=d.log[k];if(l?.some(v=>v!=null))items.push(pack(D,k,l,now))}
   if(!items.length)return null;const prs=[];
   for(const i of items){const m=Math.max(...i.sets);
     if(X[i.k]){if(i.w==null)continue;const top=Math.max(-1,...D.h.flatMap(s=>s.items).filter(x=>x.k===i.k).map(x=>x.w));
@@ -94,4 +110,4 @@ export function parse(text){let t=String(text).trim();const m=t.match(/#import=(
   const o=JSON.parse(t.startsWith('{')?t:new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
   if(o?.app!=='calisthenics-trainer'||!o.p)throw new Error('Not a Calisthenics trainer backup');
   return{p:tidy(o.p),h:tidyHist(o.h)}}
-export const merge=(D,x)=>({p:x.p,h:[...x.h,...D.h.filter(s=>!x.h.some(y=>y.id===s.id))].sort((a,b)=>b.at-a.at)});
+export const merge=(D,x)=>({p:{...x.p,gear:x.p.gear||D.p?.gear||null},h:[...x.h,...D.h.filter(s=>!x.h.some(y=>y.id===s.id))].sort((a,b)=>b.at-a.at)});

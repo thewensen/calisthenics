@@ -92,3 +92,5 @@ dialog{border:0;padding:0;width:100%;max-width:560px;max-height:90dvh;margin:aut
 .link.soft{color:var(--soft)}
 body:has(#play:not([hidden])) #toast{inset:calc(12px + env(safe-area-inset-top)) 16px auto}
 .play:has(#kg-up) .ring{width:min(58vw,28dvh,250px)}.play:has(#kg-up) .big{font-size:64px}
+.play header .card{margin-top:14px;text-align:left}
+@media(max-height:680px){.play:has(#kg-up) .ring{width:18dvh}.play:has(#kg-up) .big{font-size:40px}.play:has(#kg-up) .mid{gap:10px}.play:has(#kg-up) .in .soft{font-size:13px}}

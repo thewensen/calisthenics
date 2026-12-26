@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG} from '../js/program.js';
+import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
 test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
   for(const p in PLAN)for(const d of PLAN[p][1])for(const k of d)assert.ok((S[k]||F[k]||X[k])&&FIG[k]&&HOW[k])});
@@ -19,3 +19,11 @@ test('a light week does not raise the weight',()=>{const D=lift([5,5]);L.finish(
 test('rows build to 12 reps then restart',()=>{const D=fresh();const h=s=>D.h=[{id:'a',at:N,ph:'1',d:0,items:[{k:'row',step:0,unit:'reps',t:8,n:3,sets:s}]}];h([8,8,8]);assert.equal(L.rx(D,'row',N).t,9);h([12,12,12]);assert.equal(L.rx(D,'row',N).t,8)});
 test('weights survive a backup',()=>{const D=lift([5,5,5]);L.finish(D,N);const x=L.parse(L.encode(L.pull(D)));assert.equal(x.p.w.wpull,5);assert.equal(x.h[0].items[0].w,2.5)});
 test('each plan trains hamstrings once a week, and strength within three days',()=>{for(const p in PLAN){const d=PLAN[p][1];assert.equal(d.length,3);assert.equal(d.flat().filter(k=>k==='ham').length,1);if(p!=='1')assert.equal(d.flat().filter(k=>X[k]?.w).length>=3,true)}});
+test('every step lists its equipment, and only known items',()=>{for(const k in S)assert.equal(GEAR[k].length,S[k].st.length,k);for(const k of [...Object.keys(F),...Object.keys(F).map(k=>k+'0'),...Object.keys(X)])assert.equal(GEAR[k].length,1,k);
+  for(const n of [...Object.values(GEAR).flat(2),...Object.values(EXTRA).flat()]){assert.ok(n.of.length||n.home);for(const id of n.of)assert.ok(ITEMS[id])}});
+test('without an equipment answer, no session changes',()=>{const D=fresh();for(const p in PLAN)PLAN[p][1].forEach((ks,d)=>{const f=L.fit(D,{ph:p,d,log:{}});assert.deepEqual(f.keys,ks);assert.equal(f.cuts.length,0)})});
+test('with no equipment every session still has at least two exercises, none needing any',()=>{for(const top of [0,1,3,99]){const D=fresh();D.p.gear=[];for(const k in S)D.p.steps[k]=Math.min(top,S[k].st.length);for(const p in PLAN)PLAN[p][1].forEach((_,d)=>{const f=L.fit(D,{ph:p,d,log:{}});assert.ok(f.keys.length>=2,p+d+top);
+  for(const k of f.keys)for(const n of L.needs(D,k,L.rx(D,k,N).step))assert.ok(n.ok,k)})}});
+test('a missing pole keeps the flag on its base step, and says why',()=>{const D=fresh();D.p.steps.flag=2;D.p.gear=['bar'];const r=L.rx(D,'flag',N);assert.equal(r.step,0);assert.equal(r.pv,0);assert.match(r.warn,/pole/);D.p.gear=['bar','pole'];assert.equal(L.rx(D,'flag',N).step,2)});
+test('dips become push-ups without dip bars, and logged sets survive a gear change',()=>{const D=fresh();D.p.base.dip=5;D.p.gear=['bar'];assert.deepEqual(L.fit(D).cuts.map(c=>[c.k,c.to]),[['dip','push']]);D.p.draft={ph:'1',d:0,at:N-6e5,log:{push:[9]},tick:{},done:[]};D.p.gear=null;assert.equal(L.tidy(D.p).draft.log.push[0],9);assert.equal(L.finish(D,N).rec.items[0].k,'push')});
+test('an open bar counts as a bar, and equipment survives a backup',()=>{const D=fresh();D.p.gear=['high'];assert.ok(L.usable(D,'pull'));D.p.gear=['pole','bar','<x>'];assert.deepEqual(L.parse(L.encode(L.pull(D))).p.gear,['bar','pole']);assert.equal(L.tidy({}).gear,null)});
