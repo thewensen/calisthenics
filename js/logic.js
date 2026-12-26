@@ -48,10 +48,10 @@ const lastFor=(D,k,step)=>{for(const s of D.h)for(const i of s.items)if(i.k===k&
 export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
   if(X[k]){const x=X[k],l=lastFor(D,k,0);let t=x.t;
     if(!x.w&&l){const m=Math.min(...l.sets);t=m>=x.cap?x.t:m>=l.t&&l.sets.length>=l.n&&!light?Math.min(x.cap,m+1):Math.max(x.t,Math.min(m,l.t))}
-    r={k,step:0,unit:'reps',kind:'reps',pv:0,sets:x.sets,t,how:x.how,name:x.w?`${D.p.w[k]} kg added`:'Strength',goal:x.w?'Leave 1 rep in reserve on each set.':`${x.t} to ${x.cap} reps`,side:'',warn:'',w:x.w?D.p.w[k]:undefined,rest:x.rest};
+    r={k,step:0,unit:'reps',kind:'reps',pv:0,sets:x.sets,t,how:x.how,name:x.w?`Strength · ${D.p.w[k]} kg added`:`Strength · ${x.t} to ${x.cap} reps`,goal:'Leave 1 rep in reserve on each set.',side:'',warn:'',w:x.w?D.p.w[k]:undefined,rest:x.rest};
     if(!x.w&&l&&Math.min(...l.sets)>=x.cap)r.warn=k==='row'?'You reached 12. Raise your feet to make it harder.':'You reached 12. Slow each lower to 4 seconds.';
   }else if(F[k]){const f=F[k],b=num(D.p.base[k]);
-    r=b<1?{sets:f.zero[0],t:f.zero[1],how:f.zero[2],name:'Build-up'}:{sets:k==='pull'?4:3,t:Math.max(1,Math.round(b*.65)),how:'Stop 1 to 2 reps before failure',name:'Strict, full range'};
+    r=b<1?{sets:f.zero[0],t:f.zero[1],how:f.zero[2],name:'Strength · Build-up'}:{sets:k==='pull'?4:3,t:Math.max(1,Math.round(b*.65)),how:'Stop 1 to 2 reps before failure',name:'Strength · Full range'};
     r={...r,k,step:0,unit:'reps',kind:'reps',pv:0,goal:`Target ${f.goal} strict reps. Your best is ${b}.`,side:'',warn:''};
   }else{const s=S[k],own=owned(D,k);let i=own?s.st.length-1:idx(D,k),warn='';
     const b0=D.p.best[k+':'+i];
