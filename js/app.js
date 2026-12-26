@@ -1,0 +1,220 @@
+import {S,F,X,PLAN,HOW,FIG,AB,KEYS,nameOf} from './program.js';
+import * as L from './logic.js';
+import {D,user,accounts,state,prefs,savePrefs,save,sync,boot,watch,signUp,signIn,signOut,deleteAccount,resetEmail,newPassword,message} from './store.js';
+
+/* ---------- Small helpers ---------- */
+const $=i=>document.getElementById(i),{num,clone}=L;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const I={back:'M15 5l-7 7 7 7',x:'M6 6l12 12M18 6L6 18',ok:'M5 12.5l4.5 4.5L19 7.5',go:'M9 5l7 7-7 7',today:'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8',skills:'M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8',progress:'M5 20v-7M12 20V5M19 20v-11',you:'M12 4a4 4 0 100 8 4 4 0 000-8M4 21c1-4 4-6 8-6s7 2 8 6'};
+const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+const fig=k=>{const f=FIG[k];return`<svg class="fig" viewBox="0 0 100 82" aria-hidden="true"><path class="gear" d="${f[0]}"/>${f[1]?`<path class="far" d="${f[1]}"/>`:''}<path d="${f[2]}"/><circle class="head" cx="${f[3][0]}" cy="${f[3][1]}" r="7"/></svg>`};
+const U={kg:'kg',s:'s',min:'min',reps:'reps'},dose=r=>r.kind==='bal'?r.t+' min':`${r.sets} × ${r.t}${r.unit==='s'?' s':''}`;
+const word=(n,u)=>u==='s'||u==='kg'?n+' '+u:u==='min'?n+' min':n+(n===1?' rep':' reps');
+const day=t=>new Date(t).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
+const same=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
+const btn=(a,t,c='',v='',x='')=>`<button class="btn ${c}" data-a="${a}" data-v="${v}" id="b-${a}${v===''?'':'-'+v}" ${x}>${t}</button>`;
+let tt;function toast(m,b,fn){const t=$('toast');t.textContent='';const s=document.createElement('span');s.textContent=m;t.append(s);
+  if(b){const x=document.createElement('button');x.textContent=b;x.onclick=()=>{t.hidden=true;fn()};t.append(x)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,b?7000:4000)}
+const undoable=(msg,fn,...ids)=>{const p=clone(D.p),h=clone(D.h);fn();save(...ids);draw();toast(msg,'Undo',()=>{D.p={...p,u:D.p.u};D.h=h;save(...ids);draw()})};
+
+/* ---------- Navigation ---------- */
+let ob=null,open=null,sheet=null,W=null,first=true;
+const route=()=>{const[a,b]=location.hash.replace(/^#\/?/,'').split('/');return['today','skills','progress','you','skill','workout','account'].includes(a)?[a,b]:['today']};
+const nav=h=>{location.hash='#/'+h};
+addEventListener('hashchange',()=>{if(incoming())return;open=null;draw(true)});
+
+/* ---------- Today ---------- */
+const cues=(k,i)=>{const key=F[k]&&num(D.p.base[k])<1?k+'0':k,x=HOW[key][S[k]?i:0],c=x[0].split('|'),bad=c.pop();
+  return`<ol class="cue">${c.map(t=>`<li>${t}</li>`).join('')}</ol><p><b>Avoid:</b> ${bad}</p><a class="btn sml" href="https://www.youtube.com/results?search_query=${encodeURIComponent(x[1])}" target="_blank" rel="noopener">Watch on YouTube</a>`};
+const sub=(k,r)=>!S[k]?r.name:`Step ${r.step+1} · ${r.name}`;
+function today(){const s=L.session(D),keys=L.keysOf(s),live=!!D.p.draft,w=L.week(D),star=keys.find(k=>S[k]&&k!=='handstand')||keys[0],mon=L.monday(Date.now()),sg=L.suggest(D),done=live?L.countSets(s):0,rested=!live&&D.h[0]&&same(D.h[0].at,Date.now());
+  const wk=[...'MTWTFSS'].map((c,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const on=D.h.some(x=>same(x.at,d)),now=same(d,Date.now());return`<li class="${on?'on ':''}${now?'now':''}"${now?' aria-current="date"':''}><span>${c}</span><i>${on?ico('ok'):d.getDate()}</i></li>`}).join('');
+  return`<div class="app in-v"><header><p class="soft">${day(Date.now())}</p><h1 tabindex="-1">${rested?'Good work today':live?'Pick up where you left off':'Ready to train'}</h1></header>
+  <ul class="week" aria-label="This week">${wk}</ul>
+  <section class="hero"><div><p>${PLAN[s.ph][0]} · Week ${w} of 4</p><h2 class="big">Session ${AB[s.d]}</h2></div><div class="art">${fig(star)}</div>${btn('go',live?`Resume · ${done} set${done===1?'':'s'} done`:'Start session')}</section>
+  ${rested?'<p class="note">You already trained today. A rest day before the next session helps your joints keep up.</p>':''}
+  ${w===4?'<p class="note"><span><b>Lighter week.</b> Half the sets. At the end, test your best on each skill.</span></p>':''}
+  ${sg>D.p.phase&&!live?`<div class="note"><span><b>You’re ready for ${PLAN[sg][0]}.</b> Your numbers meet the targets for it.</span>${btn('phase','Switch plan','sml inv',sg)}</div>`:''}
+  <section class="sec"><div class="bar"><h2>In this session</h2>${live?'':`<div class="chips" style="margin:0;padding:3px" role="group" aria-label="Choose session">${AB.map((a,i)=>`<button class="chip" style="min-width:44px;padding:0 12px;text-align:center" data-a="day" data-v="${i}" id="day-${i}" aria-pressed="${i===s.d}" aria-label="Session ${a}">${a}</button>`).join('')}</div>`}</div>
+  <div class="list">${keys.map(k=>{const r=L.rx(D,k);return`<button class="it" data-a="info" data-v="${k}" id="i-${k}"><span class="th">${fig(k)}</span><span><b>${nameOf(k)}</b><br><span class="soft sm">${sub(k,r)}</span></span><span class="dose">${dose(r)}</span></button>`}).join('')}</div></section></div>`}
+
+/* ---------- Skills ---------- */
+const seg=k=>`<div class="seg" role="img" aria-label="${L.idx(D,k)} of ${S[k].st.length} steps passed">${S[k].st.map((_,j)=>`<i class="${j<L.idx(D,k)?'d':j===L.idx(D,k)?'c':''}"></i>`).join('')}</div>`;
+let filt='all';
+function skills(){const act=new Set(PLAN[D.p.phase][1].flat()),ks=KEYS.filter(k=>filt==='all'||(filt==='plan'?act.has(k):L.owned(D,k)));
+  return`<div class="app in-v"><header><h1 tabindex="-1">Skills</h1><p class="soft">${L.passed(D)} of ${L.TOTAL} steps passed</p></header>
+  <div class="chips">${[['all','All'],['plan','In your plan'],['own','Owned']].map(([v,t])=>`<button class="chip" data-a="filt" data-v="${v}" id="f-${v}" aria-pressed="${filt===v}">${t}</button>`).join('')}</div>
+  ${ks.length?`<div class="grid">${ks.map(k=>`<button class="sk" data-a="skill" data-v="${k}" id="k-${k}">${fig(k)}<span><h3>${S[k].n}</h3><span class="soft sm">${L.owned(D,k)?'Owned':S[k].st[L.idx(D,k)][0]}</span></span>${seg(k)}</button>`).join('')}</div>`:'<p class="note">Pass every step of a skill and it shows up here.</p>'}</div>`}
+function skill(k){const s=S[k],i=L.idx(D,k),own=L.owned(D,k),c=s.st[i],b=D.p.best[k+':'+i];
+  return`<div class="app in-v"><div class="bar"><button class="ico" data-a="back" id="back" aria-label="Back to skills">${ico('back')}</button></div>
+  <section class="stage top">${fig(k)}<div><h1 tabindex="-1">${s.n}</h1><p class="soft">${own?'You own this skill. One light session a week keeps it.':`Step ${i+1} of ${s.st.length}`}</p></div>${seg(k)}</section>
+  ${own?'':`<section class="sec"><h2>${c[0]}</h2><p>Pass mark: ${c[1]}</p><div class="two">${c[4]!=='bal'&&c[2]?btn('best',b==null?'Test my best':`Best: ${word(b,c[3])}`,'',k):''}${btn('up','I passed this','pri',k,c[4]!=='bal'&&c[2]?'':'style="grid-column:1/-1"')}</div></section>`}
+  <section class="sec"><h2>The ladder</h2><ol class="lad">${s.st.map((x,j)=>{const on=open===null?j===i:open===j;return`<li class="${j<i?'d':j===i?'c':''}"><span class="dot">${j<i?ico('ok'):j+1}</span><div class="body"><button class="st" data-a="step" data-v="${j}" id="st-${j}" aria-expanded="${on}"><b>${x[0]}</b><br><span class="soft sm">Pass: ${x[1]}</span></button>${on?`<div class="sec"><p><b>Train:</b> ${x[7]}</p>${cues(k,j)}</div>`:''}</div></li>`}).join('')}</ol></section>
+  <section class="sec"><h2>Support work</h2><p>${s.sup}</p></section>${i?btn('down','Go back one step','',k):''}</div>`}
+
+/* ---------- Progress ---------- */
+function progress(){const w=L.weeks(D),mx=Math.max(3,...w.map(x=>x.n)),st=L.streak(D);
+  return`<div class="app in-v"><header><h1 tabindex="-1">Progress</h1></header>
+  <div class="stats"><div><b>${D.h.length}</b><span class="soft sm">session${D.h.length===1?'':'s'}</span></div><div><b>${st}</b><span class="soft sm">week streak</span></div><div><b>${L.passed(D)}</b><span class="soft sm">steps passed</span></div></div>
+  <section class="card sec"><h2>Sessions per week</h2><div class="bars">${w.map((x,i)=>`<div class="${i===7?'cur':x.n?'has':''}"><i style="height:${Math.max(6,x.n/mx*100)}%">${x.n||''}</i><span>${i===7?'Now':x.from.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})}</span></div>`).join('')}</div></section>
+  ${D.h.some(s=>s.items.some(i=>i.w!=null))?`<section class="sec"><h2>Added weight</h2><div class="list">${Object.keys(X).filter(k=>X[k].w).map(k=>{const a=D.h.flatMap(s=>s.items).filter(i=>i.k===k);return a.length?`<div class="it"><span class="th">${fig(k)}</span><span><b>${X[k].n}</b><br><span class="soft sm">Started at ${a.at(-1).w} kg</span></span><span class="dose">${Math.max(...a.map(i=>i.w))} kg</span></div>`:''}).join('')}</div></section>`:''}
+  ${D.p.ms.length?`<section class="sec"><h2>Steps passed</h2><div class="list">${D.p.ms.slice(0,8).map(m=>`<div class="it"><span class="th">${fig(m.k)}</span><span><b>${S[m.k].st[m.step][0]}</b><br><span class="soft sm">${S[m.k].n}</span></span><span class="soft sm">${new Date(m.at).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span></div>`).join('')}</div></section>`:''}
+  <section class="sec"><h2>Sessions</h2>${D.h.length?`<div class="list">${D.h.slice(0,shown).map(s=>`<button class="row" data-a="log" data-v="${s.id}" id="l-${s.id}"><span><b>${day(s.at)}</b><br><span class="soft sm">${s.items.map(i=>nameOf(i.k)).filter((n,i,a)=>a.indexOf(n)===i).join(', ')}</span></span>${ico('go')}</button>`).join('')}</div>${D.h.length>shown?btn('more','Show more'):''}`:`<p class="note">Your finished sessions show up here, with every set you logged.</p>`}</section></div>`}
+let shown=15;
+
+/* ---------- You ---------- */
+const stepper=(id,label,v,sub='')=>`<div class="row"><label for="${id}">${label}${sub?`<br><span class="soft sm" style="font-weight:400">${sub}</span>`:''}</label><div class="stp"><button data-a="nud" data-v="${id}" data-d="-1" aria-label="Less ${label}">−</button><input id="${id}" type="number" inputmode="numeric" min="0" max="300" value="${v}"><button data-a="nud" data-v="${id}" data-d="1" aria-label="More ${label}">+</button></div></div>`;
+const pick=(a,opts,v,l)=>`<div class="chips" role="group" aria-label="${l}">${opts.map(([x,t])=>`<button class="chip" data-a="${a}" data-v="${x}" id="${a}-${x}" aria-pressed="${String(x)===String(v)}">${t}</button>`).join('')}</div>`;
+function you(){return`<div class="app in-v"><header><h1 tabindex="-1">You</h1></header>
+  ${accounts?`<section class="card sec">${user?`<div><h2>Your account</h2><p class="soft" style="overflow-wrap:anywhere">${esc(user.email)}</p></div><p>${state.saved?'Everything is saved to your account.':state.problem?'Saved on this phone. It goes to your account when you’re back online.':'Saving'}</p><div class="two">${btn('signout','Sign out')}${btn('delacc','Delete account')}</div>`:`<div><h2>Keep your training safe</h2><p class="soft">Create an account to use the app on any phone and never lose a session.</p></div>${btn('acct','Create account or sign in','pri')}`}</section>`:''}
+  <section class="sec"><h2>Your plan</h2><p class="soft">${D.p.phase===L.suggest(D)?'This plan fits your current level.':`Suggested for your level: ${PLAN[L.suggest(D)][0]}.`}</p><select class="inp" id="phsel" aria-label="Your plan">${Object.entries(PLAN).map(([p,v])=>`<option value="${p}"${p===D.p.phase?' selected':''}>${v[0]}</option>`).join('')}</select></section>
+  <section class="sec"><h2>Foundations</h2><p class="soft">Your best strict set. Phase 2 opens when you meet every target.</p><div class="list">${Object.keys(F).map(k=>stepper('base-'+k,F[k].n,num(D.p.base[k]),'Target '+F[k].goal)).join('')}</div></section>
+  <section class="sec"><h2>Rest between sets</h2>${pick('rest',[[90,'1:30'],[120,'2:00'],[150,'2:30'],[180,'3:00']],prefs.rest,'Rest between sets')}</section>
+  <section class="sec"><h2>Appearance</h2>${pick('theme',[['auto','Match phone'],['light','Light'],['dark','Dark']],prefs.theme,'Appearance')}</section>
+  <section class="sec"><h2>Timer sounds</h2>${pick('sound',[[true,'On'],[false,'Off']],prefs.sound,'Timer sounds')}</section>
+  <section class="sec"><h2>Training data</h2><div class="list"><button class="row" data-a="retest" id="retest"><b>Retake the level test</b>${ico('go')}</button><button class="row" data-a="block" id="block"><span><b>Restart the 4-week block</b><br><span class="soft sm">You’re in week ${L.week(D)}</span></span>${ico('go')}</button><button class="row" data-a="export" id="export"><b>Download a backup</b>${ico('go')}</button><button class="row" data-a="import" id="import"><b>Bring in a backup or transfer code</b>${ico('go')}</button></div></section>
+  <p class="soft sm">Stop and step back a level if a joint hurts, and see a doctor if it persists. This app is general training information, not medical advice.</p></div>`}
+
+/* ---------- Welcome and level test ---------- */
+function welcome(){return`<div class="app in-v" style="min-height:100dvh;padding-bottom:calc(24px + env(safe-area-inset-bottom));grid-template-rows:1fr auto"><section class="hero" style="align-content:space-between"><h1 class="big" tabindex="-1" style="font-size:clamp(34px,11.2vw,56px)">Learn to move your own bodyweight</h1><div class="art" style="width:88%;margin-bottom:0">${fig('planche')}</div><p style="font-size:18px">Ten skills from pistol squat to planche. One clear step at a time.</p></section>
+  <div class="sec">${btn('begin','Find my level','pri')}${accounts?btn('signin','I have an account'):''}${btn('import','I have a transfer code')}</div></div>`}
+const guess=(k,b)=>({muscleup:b.pull>=5,backlever:b.pull>=5,frontlever:b.pull>=8,onearm:b.pull>=12,planche:b.push>=20}[k]?1:0);
+function level(){const n=KEYS.length+1,i=ob.i,bar=`<div class="bar"><button class="ico" data-a="obback" id="obback" aria-label="Back">${ico('back')}</button><div class="seg" style="flex:1" role="img" aria-label="Part ${Math.min(i+1,n)} of ${n}">${[...Array(n)].map((_,j)=>`<i class="${j<i?'d':j===i?'c':''}"></i>`).join('')}</div></div>`;
+  if(i===0)return`<div class="app in-v">${bar}<header><h1 tabindex="-1">Your best strict set</h1><p class="soft">Full range, no swinging. Leave 0 if you can’t do one yet.</p></header><div class="card list">${Object.keys(F).map(k=>stepper('ob-'+k,F[k].n,num(ob.base[k]))).join('')}</div>${btn('obnext','Continue','pri')}</div>`;
+  if(i<n){const k=KEYS[i-1],v=ob.steps[k]??guess(k,ob.base),o=(j,t,d)=>`<button class="opt" role="radio" aria-checked="${v===j}" data-a="obpick" data-v="${j}" id="op-${j}"><b>${t}</b><span class="soft sm">${d}</span></button>`;
+    return`<div class="app in-v" style="gap:18px">${bar}<div style="width:150px;margin:auto">${fig(k)}</div><header><h1 tabindex="-1">${S[k].n}</h1><p class="soft">Pick the hardest one you can do now.</p></header><div class="sec" role="radiogroup" aria-label="${S[k].n}" style="gap:8px">${o(0,'None yet','Start from the first step')}${S[k].st.map((x,j)=>o(j+1,x[0],x[1])).join('')}</div></div>`}
+  const t={p:{...clone(D.p),steps:ob.steps,base:ob.base},h:[]},sg=L.suggest(t);
+  return`<div class="app in-v">${bar}<header><h1 tabindex="-1">Your starting point</h1><p class="soft">Suggested plan: ${PLAN[sg][0]}</p></header><div class="list">${KEYS.map(k=>`<div class="it"><span class="th">${fig(k)}</span><span><b>${S[k].n}</b><br><span class="soft sm">${S[k].st[ob.steps[k]]?.[0]||'Owned'}</span></span><span class="dose soft">${ob.steps[k]}/${S[k].st.length}</span></div>`).join('')}</div>${btn('obdone',ob.again?'Save my level':'Start training','pri')}</div>`}
+
+/* ---------- Account ---------- */
+let mode='up';
+function account(){return`<div class="app in-v"><div class="bar"><button class="ico" data-a="acback" id="acback" aria-label="Back">${ico('back')}</button></div><header><h1 tabindex="-1">${mode==='up'?'Create your account':'Welcome back'}</h1><p class="soft">${mode==='up'?'Your workouts are private to you and follow you to any phone.':'Sign in to get your training back.'}</p></header>
+  <form id="acform" class="sec" style="gap:16px"><div class="fld"><label for="email">Email</label><input class="inp" id="email" type="email" autocomplete="email" required></div><div class="fld"><label for="pw">Password</label><input class="inp" id="pw" type="password" autocomplete="${mode==='up'?'new-password':'current-password'}" minlength="8" required aria-describedby="pwh">${mode==='up'?'<span class="soft sm" id="pwh">At least 8 characters. Check your email address, because we don’t send a confirmation.</span>':''}</div><p class="err" id="acerr" role="alert" hidden></p><button class="btn pri" id="acgo">${mode==='up'?'Create account':'Sign in'}</button></form>
+  <div class="sec">${btn('mode',mode==='up'?'I already have an account':'Create a new account')}${mode==='in'?btn('forgot','Forgot password'):''}</div></div>`}
+
+/* ---------- Workout ---------- */
+let lock=null,audio=null;
+const wake=async on=>{try{if(on&&!lock){lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>{lock=null}}else if(!on){await lock?.release();lock=null}}catch{}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&W)wake(true)});
+const beep=(n=1)=>{if(!prefs.sound)return;try{for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.22;o.frequency.value=i===n-1&&n>1?1040:780;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17)}navigator.vibrate?.(n>1?[90,60,90]:60)}catch{}};
+const pages=()=>['warm',...L.keysOf(D.p.draft),'support'];
+const logOf=k=>D.p.draft.log[k]||[];
+const nextSet=(k,r)=>{const l=logOf(k);for(let i=0;i<Math.max(r.sets,l.length);i++)if(l[i]==null)return i;return-1};
+function enter(){if(!D.p.draft){D.p.draft={ph:D.p.phase,d:D.p.next,at:Date.now(),log:{},tick:{},done:[]};save()}
+  const d=D.p.draft,ks=L.keysOf(d);let p=0;if(d.tick.warm||L.countSets(d)){p=ks.findIndex(k=>nextSet(k,L.rx(D,k))>=0)+1||ks.length+1}
+  W={p,sel:null,val:null,t:null,asked:new Set(),end:null};wake(true)}
+const R=2*Math.PI*132;
+const ring=(cls,f)=>`<svg class="r" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="132"/><circle id="arc" class="${cls}" cx="150" cy="150" r="132" stroke-dasharray="${R}" stroke-dashoffset="${R*(1-f)}"${f<=0?' style="opacity:0"':''}/></svg>`;
+function play(){const el=$('play');if(!W){el.hidden=true;return}el.hidden=false;
+  if(W.end)return void(el.innerHTML=summary());
+  const pg=pages(),p=pg[W.p],top=`<div class="bar"><button class="ico" data-a="pause" id="pause" aria-label="Pause or end session">${ico('x')}</button><div class="seg" style="flex:1" role="img" aria-label="Part ${W.p+1} of ${pg.length}">${pg.map((_,j)=>`<i class="${j<W.p?'d':j===W.p?'c':''}"></i>`).join('')}</div></div>`;
+  const back=W.p?btn('pg','Back','','-1'):'';
+  if(p==='warm'||p==='support'){const d=D.p.draft,ks=p==='warm'?[]:L.keysOf(d).filter(k=>S[k]),tick=(id,t,s)=>`<button class="tick" role="checkbox" aria-checked="${!!d.tick[id]}" data-a="tick" data-v="${id}" id="t-${id}"><i>${ico('ok')}</i><span><b>${t}</b><br><span class="soft">${s}</span></span></button>`;
+    const n=L.countSets(d);
+    el.innerHTML=`<div>${top}<header><h1 tabindex="-1">${p==='warm'?'Warm up':'Support work'}</h1><p class="soft">${p==='warm'?'About 10 minutes, before anything hard.':'Finish with these if you have the energy.'}</p></header><div class="list">${p==='warm'?['Circle your wrists both ways, then lean over your hands on the floor. 2 minutes.','Bend and straighten your elbows slowly, then do 10 light push-ups or rows. 2 minutes.','Arm circles, shoulder shrugs in a hang or plank, then reach overhead. 3 minutes.','Two easy sets of the first exercise. 3 minutes.'].map((t,i)=>`<div class="tick" style="grid-template-columns:34px 1fr"><span class="dot">${i+1}</span><span><b>${['Wrists','Elbows','Shoulders','Easy version'][i]}</b><br><span class="soft">${t}</span></span></div>`).join(''):ks.map(k=>tick('sup-'+k,S[k].n,S[k].sup)).join('')}</div><div class="two">${p==='warm'?btn('warmed','I’m warm, let’s go','pri','','style="grid-column:1/-1"'):back+btn('finish','Finish','pri','',n?'':'disabled')}</div></div>`;return}
+  const k=p,r=L.rx(D,k),l=logOf(k),ns=nextSet(k,r),cur=W.sel??ns,n=Math.max(r.sets,l.length),done=l.filter(v=>v!=null).length,t=W.t,ed=W.sel!=null&&l[W.sel]!=null;
+  const v=W.val??(ed?l[W.sel]:r.t);let mid,foot;
+  if(t){mid=`<div class="ring">${ring('f t',t.m==='hold'?0:1)}<div class="in"><span class="big" id="tv" role="timer"></span><span class="soft" id="tl"></span></div></div>`;
+    foot=t.m==='rest'?btn('plus','+30 s')+btn('skip','Skip rest','inv'):btn('stop','Stop','pri','','style="grid-column:1/-1"')}
+  else if(cur<0){mid=`<div class="ring">${ring('g',1)}<div class="in"><span class="big">${done}</span><span class="soft">set${done===1?'':'s'} done</span></div></div>`;foot=btn('addset','Add a set')+btn('pg',W.p===pg.length-2?'Continue':'Next','pri','1')}
+  else{mid=`<div class="ring">${ring('g',done/n)}<div class="in"><span class="soft">${ed?'Edit set':'Set'} ${cur+1} of ${n}</span><span class="big">${v}</span><span class="soft">${r.unit==='s'?'seconds':r.unit==='min'?'minutes':v===1?'rep':'reps'}${r.side?' '+r.side:''}</span></div></div><div class="adj"><button data-a="adj" data-v="-1" id="adj-dn" aria-label="Less">−</button><span class="soft sm">Adjust</span><button data-a="adj" data-v="1" id="adj-up" aria-label="More">+</button></div>`;
+    if(r.w!=null&&!ed)mid+=`<div class="stp" role="group" aria-label="Added weight"><button data-a="kg" data-v="-2.5" id="kg-dn" aria-label="Less weight">−</button><b class="dose" style="min-width:120px;text-align:center">${r.w} kg added</b><button data-a="kg" data-v="2.5" id="kg-up" aria-label="More weight">+</button></div>`;
+    foot=ed?btn('clr','Clear set')+btn('logset','Save','pri'):r.kind==='hold'?btn('logset',`Log ${v} s`)+btn('hold','Start hold','pri'):r.kind==='bal'?btn('logset',`Log ${v} min`)+btn('prac','Start timer','pri'):btn('logset',`Log ${word(v,r.unit)}`,'pri','','style="grid-column:1/-1"')}
+  el.innerHTML=`<div>${top}<header style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center"><div><h1 tabindex="-1" style="font-size:28px">${nameOf(k)}</h1><p>${sub(k,r)}</p><p class="soft sm">${r.kind==='bal'?r.how+'. ':''}${r.goal}</p><button class="link" data-a="info" data-v="${k}" id="how">How to do it</button></div><div class="art">${fig(k)}</div></header>
+  <div class="mid">${r.warn?`<p class="note sm">${r.warn}</p>`:''}${mid}<div class="sets" aria-label="Sets">${[...Array(n)].map((_,i)=>`<button class="${l[i]!=null?'on ':''}${i===cur&&!t?'sel':''}" data-a="sel" data-v="${i}" id="s-${i}" aria-label="Set ${i+1}: ${l[i]!=null?word(l[i],r.unit)+' done':'to do'}">${l[i]??r.t}</button>`).join('')}</div></div>
+  <div class="sec"><div class="two">${foot}</div>${t?'':`<div class="bar">${W.p?'<button class="link soft" data-a="pg" data-v="-1" id="pgb">Previous</button>':''}${cur>=0?'<button class="link soft" data-a="pg" data-v="1" id="pgn">Skip exercise</button>':''}</div>`}</div></div>`;tickT()}
+function tickT(){const t=W?.t;if(!t||!$('tv'))return;const e=(Date.now()-t.t0)/1000,arc=f=>{$('arc').style.strokeDashoffset=R*(1-Math.max(0,Math.min(1,f)));$('arc').style.opacity=f>0?1:0};
+  if(t.m==='hold'){const s=Math.floor(e-3);if(s<0){$('tv').textContent=Math.ceil(3-e);$('tl').textContent='Get into position';arc(0)}else{if(!t.a){t.a=1;beep()}$('tv').textContent=s;$('tl').textContent=s>=t.goal?'Target reached':`Hold for ${t.goal} s`;arc((e-3)/t.goal);if(s>=t.goal&&t.a===1){t.a=2;beep(2)}}return}
+  const left=Math.ceil(t.len-e);if(left<=0){W.t=null;beep(3);if(t.m==='prac')log(t.k,t.i,Math.round(t.len/60),false);play();return}
+  $('tv').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('tl').textContent=t.m==='rest'?(t.next||'Rest'):'Balance practice';arc((t.len-e)/t.len)}
+setInterval(tickT,200);
+function log(k,i,v,rest=true){const r=L.rx(D,k),l=logOf(k).slice();while(l.length<i)l.push(null);const was=l[i];l[i]=num(v);D.p.draft.log[k]=l;W.sel=W.val=null;save();
+  const ns=nextSet(k,r);if(rest&&was==null&&r.kind!=='bal'&&ns>=0)W.t={m:'rest',t0:Date.now(),len:r.rest||prefs.rest,next:`Rest, then set ${ns+1}`};
+  if(r.pv>0&&v>=r.pv&&!W.asked.has(k)){W.asked.add(k);show('pass',k)}}
+function summary(){const{rec,prs}=W.end,sets=rec.items.reduce((n,i)=>n+i.sets.length,0),star=rec.items.at(-1).k,late=!rec.min?'<1':rec.min;
+  return`<div style="grid-template-rows:auto 1fr auto"><section class="hero" style="margin-top:8px"><h1 class="big" tabindex="-1" style="font-size:clamp(40px,12vw,56px)">Session ${AB[rec.d]} done</h1><div class="art">${fig(star)}</div></section><div class="sec" style="align-content:start"><div class="stats"><div><b>${sets}</b><span class="soft sm">set${sets===1?'':'s'}</span></div><div><b>${late}</b><span class="soft sm">minutes</span></div><div><b>${L.streak(D)}</b><span class="soft sm">week streak</span></div></div>${prs.length?`<h2>New bests</h2><div class="list">${prs.map(x=>`<div class="row"><b>${nameOf(x.k)}</b><span class="dose">${word(x.v,x.unit)}</span></div>`).join('')}</div>`:''}<p class="soft">Next up is Session ${AB[D.p.next]}. Rest a day first.</p></div>${btn('close','Done','pri')}</div>`}
+
+/* ---------- Bottom sheets ---------- */
+const show=(n,v)=>{sheet=[n,v];drawSheet()},hide=()=>{sheet=null;drawSheet()};
+const two=(a,b)=>`<div class="two">${a}${b}</div>`;
+function drawSheet(){const d=$('dlg');if(!sheet){if(d.open)d.close();return}const[n,v]=sheet;let h='';
+  if(n==='info'){const r=L.rx(D,v);h=`<div class="bar"><div><h2>${nameOf(v)}</h2><p class="soft">${sub(v,r)}</p></div><div style="width:84px">${fig(v)}</div></div><p><b>${dose(r)}${r.side?' '+r.side:''}.</b> ${r.how}.</p><p class="soft">${r.goal}</p>${r.warn?`<p class="note">${r.warn}</p>`:''}${cues(v,r.step)}${S[v]&&!W?btn('skill','See the full ladder','',v):''}`+btn('hide','Close','inv')}
+  if(n==='pass'){const x=S[v].st[L.idx(D,v)];h=`<div style="width:150px;margin:auto">${fig(v)}</div><div><h2>You hit the mark</h2><p>To pass ${x[0]}: ${x[1]}. Did you meet all of it?</p></div>`+two(btn('hide','Not yet'),btn('up','Move up','pri',v))}
+  if(n==='best'){const x=S[v].st[L.idx(D,v)];h=`<div><h2>Test your best</h2><p class="soft">${x[0]}. One all-out try with clean form, after a warm-up.</p></div><div class="card">${stepper('bestv',x[3]==='s'?'Seconds':'Reps',num(D.p.best[v+':'+L.idx(D,v)]))}</div>`+two(btn('hide','Cancel'),btn('savebest','Save','pri',v))}
+  if(n==='pause'){const c=L.countSets(D.p.draft);h=`<div><h2>Leave this session?</h2><p class="soft">${c?`${c} set${c===1?'':'s'} logged. You can come back to it later.`:'Nothing is logged yet.'}</p></div><div class="sec">${btn('hide','Keep training','pri')}${btn('later','Continue later')}${c?btn('finish','Finish now'):''}${btn('discard','Discard session')}</div>`}
+  if(n==='log'){const s=D.h.find(x=>x.id===v);if(!s)return hide();h=`<div><h2>${day(s.at)}</h2><p class="soft">Session ${AB[s.d]} · ${PLAN[s.ph][0]}${s.min?` · ${s.min} min`:''}</p></div><div class="list">${s.items.map(i=>`<div class="row"><span><b>${nameOf(i.k)}</b><br><span class="soft sm">${S[i.k]?S[i.k].st[i.step][0]:i.w!=null?i.w+' kg added':''}</span></span><span class="dose">${i.sets.join(' · ')} ${U[i.unit]}</span></div>`).join('')}</div>`+two(btn('dellog','Delete','',v),btn('hide','Close','inv'))}
+  if(n==='import')h=`<div><h2>Bring in your training</h2><p class="soft">Paste a transfer code, or choose a backup file.</p></div><textarea class="inp" id="code" rows="4" style="padding:14px 16px" aria-label="Transfer code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p class="err" id="imerr" role="alert" hidden></p>${btn('usecode','Continue','pri')}<label class="btn" for="file">Choose a backup file</label><input id="file" type="file" accept=".json,application/json" style="position:absolute;opacity:0;pointer-events:none">`+btn('hide','Cancel');
+  if(n==='confirm'){const x=v;h=`<div><h2>Use this training?</h2><p>${x.h.length} session${x.h.length===1?'':'s'}, ${L.passed(x)} steps passed, ${PLAN[x.p.phase][0]}.</p>${D.set?'<p class="soft">Your current level is replaced. Your logged sessions are kept.</p>':''}</div>`+two(btn('hide','Cancel'),btn('doimport','Use it','pri'))}
+  if(n==='delacc')h=`<div><h2>Delete your account?</h2><p>This removes your sign-in and every saved session for good. Download a backup first if you want a copy.</p></div>`+two(btn('hide','Keep it'),btn('reallydel','Delete','pri'));
+  if(n==='newpw')h=`<div><h2>Choose a new password</h2></div><div class="fld"><label for="npw">New password</label><input class="inp" id="npw" type="password" autocomplete="new-password" minlength="8"></div><p class="err" id="nperr" role="alert" hidden></p>${btn('setpw','Save password','pri')}`;
+  $('sheet').innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0}
+$('dlg').addEventListener('close',()=>{sheet=null});$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))hide()});
+
+/* ---------- Drawing ---------- */
+const TABS=[['today','Today'],['skills','Skills'],['progress','Progress'],['you','You']];
+function draw(moved=false){const[r,a]=route(),f=document.activeElement?.id,y=scrollY;let h,tabs=true;
+  if(r==='workout'&&D.set&&!ob){if(!W)enter()}else if(W){W=null;wake(false)}
+  if(r==='account'&&accounts&&!user){if($('acform')&&!moved)return;h=account();tabs=false}
+  else if(ob){h=level();tabs=false}else if(!D.set){h=welcome();tabs=false}
+  else h=r==='skills'?skills():r==='skill'&&S[a]?skill(a):r==='progress'?progress():r==='you'?you():today();
+  $('app').innerHTML=h;$('app').inert=!!W;if(!moved)$('app').firstElementChild.classList.remove('in-v');
+  $('nav').hidden=!tabs||!!W;$('nav').innerHTML=`<div>${TABS.map(([v,t])=>`<a href="#/${v}"${r===v||v==='skills'&&r==='skill'?' aria-current="page"':''}>${ico(v)}${t}</a>`).join('')}</div>`;
+  play();document.body.style.overflow=W?'hidden':'';
+  if(moved){scrollTo(0,0);if(!first)(W?$('play'):$('app')).querySelector('h1')?.focus({preventScroll:true})}else{scrollTo(0,y);if(f)$(f)?.focus({preventScroll:true})}first=false}
+const theme=()=>{if(prefs.theme==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=prefs.theme};
+const go=(h)=>{if(location.hash==='#/'+h)draw(true);else nav(h)};
+const wipe=()=>{D.p.draft=null;W=null;wake(false)};
+
+/* ---------- Actions ---------- */
+const readBase=(pre,o)=>{for(const k in F)if($(pre+k))o[k]=Math.min(300,num($(pre+k).value))};
+const A={
+go(){nav('workout')},day(v){D.p.next=+v;save();draw()},info(v){show('info',v)},hide,
+phase(v){undoable('Plan changed',()=>{D.p.phase=v;D.p.next=0;D.p.block=Date.now()})},
+filt(v){filt=v;draw()},skill(v){hide();nav('skill/'+v)},back(){nav('skills')},step(v){const i=L.idx(D,route()[1]),on=open===null?i===+v:open===+v;open=on?-1:+v;draw()},
+best(v){show('best',v)},savebest(v){const i=L.idx(D,v),b=num($('bestv').value),x=S[v].st[i];D.p.best[v+':'+i]=b;save();hide();draw();if(b>=x[2])show('pass',v);else toast('Best saved. Your sets are updated.')},
+up(v){hide();const o=L.idx(D,v);if(W){W.sel=W.val=W.t=null}undoable(o+1>=S[v].st.length?`${S[v].n}: you own it`:`Step ${o+2}: ${S[v].st[o+1][0]}`,()=>L.moveUp(D,v));open=null;draw()},
+down(v){undoable('Moved back one step',()=>L.moveDown(D,v));open=null;draw()},
+more(){shown+=30;draw()},log(v){show('log',v)},dellog(v){hide();undoable('Session deleted',()=>{D.h=D.h.filter(s=>s.id!==v)},v)},
+nud(v,b){const i=$(v);i.value=Math.max(0,Math.min(300,num(i.value)+ +b.dataset.d));i.dispatchEvent(new Event('change',{bubbles:true}))},
+rest(v){prefs.rest=+v;savePrefs();draw()},theme(v){prefs.theme=v;savePrefs();theme();draw()},sound(v){prefs.sound=v==='true';savePrefs();draw();beep(2)},
+retest(){ob={i:0,steps:clone(D.p.steps),base:clone(D.p.base),again:true};draw(true)},block(){undoable('Back to week 1',()=>{D.p.block=Date.now()})},
+export(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L.pull(D))],{type:'application/json'}));const d=new Date();a.download=`calisthenics-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)},
+import(){show('import')},usecode(){take($('code').value)},doimport(){const x=sheet[1];hide();Object.assign(D,L.merge(D,x));ob=null;save(...D.h.map(s=>s.id));go('today');draw(true);toast('Your training is in')},
+begin(){ob={i:0,steps:{},base:{pull:0,dip:0,push:0}};draw(true)},obback(){if(ob.i)ob.i--;else ob=null;draw(true)},obnext(){readBase('ob-',ob.base);ob.i=1;draw(true)},
+obpick(v){ob.steps[KEYS[ob.i-1]]=+v;ob.i++;draw(true)},
+obdone(){const o=ob;ob=null;for(const k of KEYS)if(D.p.steps[k]!==o.steps[k]&&D.p.draft)delete D.p.draft.log[k];D.p.steps=o.steps;D.p.base=o.base;if(!o.again){D.p.phase=L.suggest(D);D.p.block=Date.now()}save();navigator.storage?.persist?.();go('today');draw(true)},
+acct(){mode='up';nav('account')},signin(){mode='in';nav('account')},mode(){mode=mode==='up'?'in':'up';draw(true)},acback(){go(D.set?'you':'today')},
+async forgot(){const e=$('email').value.trim();if(!e)return fail('acerr','Enter your email first.');try{await resetEmail(e);toast('Check your email for a reset link')}catch(x){fail('acerr',message(x))}},
+async setpw(v,b){const p=$('npw').value;if(p.length<8)return fail('nperr','Use at least 8 characters.');b.disabled=true;try{await newPassword(p);hide();draw(true);toast('Password changed')}catch(x){fail('nperr',message(x));b.disabled=false}},
+async signout(v,b){b.disabled=true;try{await signOut();go('today');draw(true)}catch(x){b.disabled=false;toast(message(x))}},
+delacc(){show('delacc')},async reallydel(v,b){b.disabled=true;try{await deleteAccount();hide();go('today');draw(true);toast('Account deleted')}catch(x){b.disabled=false;toast(message(x));hide()}},
+/* workout */
+pause(){show('pause')},later(){hide();go('today')},discard(){hide();undoable('Session discarded',wipe);go('today')},
+warmed(){D.p.draft.tick.warm=true;save();A.pg('1')},pg(v){W.p=Math.max(0,Math.min(pages().length-1,W.p+ +v));W.sel=W.val=W.t=null;play();$('play').scrollTop=0;$('play').querySelector('h1')?.focus({preventScroll:true})},
+tick(v){const t=D.p.draft.tick;t[v]=!t[v];save();play();$('t-'+v)?.focus()},
+sel(v){const k=pages()[W.p];W.t=null;W.sel=+v;W.val=null;if(logOf(k)[+v]==null&&+v===nextSet(k,L.rx(D,k)))W.sel=null;play()},
+adj(v){const k=pages()[W.p],l=logOf(k);W.val=Math.max(0,(W.val??l[W.sel]??L.rx(D,k).t)+ +v);play();$(v>0?'adj-up':'adj-dn')?.focus()},
+kg(v){const k=pages()[W.p];D.p.w[k]=L.kg(D.p.w[k]+ +v);save();play();$(v>0?'kg-up':'kg-dn')?.focus()},
+logset(){const k=pages()[W.p],r=L.rx(D,k),i=W.sel??nextSet(k,r);log(k,i,W.val??logOf(k)[i]??r.t);play()},
+clr(){const l=D.p.draft.log[pages()[W.p]];l[W.sel]=null;while(l.length&&l.at(-1)==null)l.pop();W.sel=W.val=null;save();play()},
+addset(){W.sel=logOf(pages()[W.p]).length;play()},
+hold(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'hold',k,i:W.sel??nextSet(k,r),t0:Date.now(),goal:W.val??r.t};play()},
+prac(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'prac',k,i:W.sel??nextSet(k,r),t0:Date.now(),len:60*Math.max(1,W.val??r.t)};play()},
+stop(){const t=W.t,e=(Date.now()-t.t0)/1000;W.t=null;if(t.m==='hold'&&e>=4)log(t.k,t.i,Math.floor(e-3));else if(t.m==='prac'&&e>=30)log(t.k,t.i,Math.max(1,Math.round(e/60)));play()},
+skip(){W.t=null;play()},plus(){W.t.len+=30;play()},
+finish(){hide();const r=L.finish(D);if(!r)return;save(r.rec.id);W.t=null;W.end=r;play();$('play').scrollTop=0},close(){go('today')}};
+const fail=(id,m)=>{const e=$(id);if(e){e.textContent=m;e.hidden=false}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}A[b.dataset.a](b.dataset.v,b)});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='phsel')undoable('Plan changed',()=>{D.p.phase=t.value;D.p.next=0;D.p.draft=null;D.p.block=Date.now()});
+  else if(t.id.startsWith('base-')){readBase('base-',D.p.base);save()}else if(t.id.startsWith('ob-'))readBase('ob-',ob.base);else if(t.id==='file'&&t.files[0])t.files[0].text().then(take)});
+document.addEventListener('submit',async e=>{e.preventDefault();const b=$('acgo'),email=$('email').value.trim(),pw=$('pw').value;$('acerr').hidden=true;b.disabled=true;b.textContent='One moment';
+  try{await(mode==='up'?signUp:signIn)(email,pw);ob=null;go('today');toast(mode==='up'?'Account created':'Signed in')}catch(x){fail('acerr',message(x));b.disabled=false;b.textContent=mode==='up'?'Create account':'Sign in'}});
+function take(text){try{show('confirm',L.parse(text))}catch{fail('imerr','That isn’t a transfer code or backup from this app.')}}
+/* A transfer link opens the app with the training in the part of the address that is never sent to a server. */
+function incoming(){if(!location.hash.startsWith('#import='))return false;const h=location.hash;history.replaceState(null,'',location.pathname+'#/today');draw(true);try{show('confirm',L.parse(h))}catch{toast('That transfer link is damaged. Copy it again.')}return true}
+
+/* ---------- Start ---------- */
+theme();watch(w=>{if(w==='recovery')return show('newpw');if(w==='expired'){mode='in';return toast('Please sign in again to keep saving','Sign in',async()=>{try{await signOut()}catch{}go('account')})}
+  if(w==='status'){if(route()[0]==='you'&&!ob&&!sheet)draw();return}if(W?.end||document.activeElement?.closest?.('form'))return;if(W&&!D.p.draft)return go('today');draw()});
+await boot();if(!incoming())draw(true);
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');

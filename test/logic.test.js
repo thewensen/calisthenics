@@ -1,0 +1,21 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG} from '../js/program.js';
+const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
+test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
+  for(const p in PLAN)for(const d of PLAN[p][1])for(const k of d)assert.ok((S[k]||F[k]||X[k])&&FIG[k]&&HOW[k])});
+test('holds are dosed at about 65% of best',()=>{const D=fresh();D.p.steps.lsit=3;D.p.best['lsit:3']=8;assert.equal(L.rx(D,'lsit',N).t,5)});
+test('a best under 3 s drops to the step below',()=>{const D=fresh();D.p.steps.planche=5;D.p.best['planche:5']=1;const r=L.rx(D,'planche',N);assert.equal(r.step,4);assert.equal(r.pv,0)});
+test('hitting every set adds one next time, capped under the pass mark',()=>{const D=fresh();D.p.steps.hspu=2;D.h=[{id:'a',at:N,ph:'1',d:0,items:[{k:'hspu',step:2,unit:'reps',t:6,n:4,sets:[6,6,6,6]}]}];assert.equal(L.rx(D,'hspu',N).t,7);D.h[0].items[0].sets=[9,9,9,9];assert.equal(L.rx(D,'hspu',N).t,9)});
+test('week 4 halves the sets',()=>{const D=fresh();assert.equal(L.rx(D,'muscleup',N).sets,4);assert.equal(L.rx(D,'muscleup',N+22*864e5).sets,2)});
+test('finishing records the session, bests and next day',()=>{const D=fresh();D.p.base.pull=9;D.p.draft={ph:'1',d:0,at:N-18e5,log:{pull:[6,10],lsit:[null,20]},tick:{},done:[]};const r=L.finish(D,N);assert.equal(D.h.length,1);assert.equal(r.rec.min,30);assert.equal(D.p.base.pull,10);assert.equal(D.p.best['lsit:0'],20);assert.equal(D.p.next,1);assert.equal(D.p.draft,null)});
+test('moving up mid-session keeps the logged sets',()=>{const D=fresh();D.p.draft={ph:'2a',d:0,at:N,log:{muscleup:[5]},tick:{},done:[]};L.moveUp(D,'muscleup',N);assert.equal(L.idx(D,'muscleup'),1);assert.equal(L.countSets(D.p.draft),1);L.finish(D,N);assert.equal(D.h[0].items[0].step,0)});
+test('a backup survives the round trip and junk is cleaned',()=>{const D=fresh();D.p.steps.pistol=2;D.h=[{id:'s1',at:N,ph:'1',d:0,min:5,items:[{k:'pull',step:0,unit:'reps',t:5,n:4,sets:[5]}]}];assert.deepEqual(L.parse('https://x/#import='+L.encode(L.pull(D))),{p:L.tidy(D.p),h:D.h});
+  const x=L.parse(JSON.stringify({app:'calisthenics-trainer',p:{phase:'<b>',steps:{pistol:'<img>'}},h:[{id:'<x>',at:1,ph:'1'},{id:'ok',at:5,ph:'1',items:[{k:'nope'}]}]}));assert.equal(x.p.phase,'1');assert.equal(x.p.steps.pistol,0);assert.equal(x.h.length,1);assert.equal(x.h[0].items.length,0);assert.throws(()=>L.parse('{"a":1}'))});
+test('the old app profile loads unchanged',()=>{const o={base:{dip:8,pull:9,push:18},best:{},block:N,draft:null,next:0,phase:'1',steps:{backlever:1,pistol:2},v:1},p=L.tidy(o);assert.equal(p.steps.pistol,2);assert.equal(p.base.push,18);assert.equal(p.block,N)});
+test('streak counts back from this week or last',()=>{const D=fresh();const s=(i,d)=>({id:'x'+i,at:N-d*864e5,items:[]});D.h=[s(1,7),s(2,14)];assert.equal(L.streak(D,N),2);D.h.unshift(s(0,0));assert.equal(L.streak(D,N),3)});
+const lift=(sets,k='wpull',at=N,n=3)=>{const D=fresh();D.p.phase='2a';D.p.draft={ph:'2a',d:0,at:at-6e5,log:{[k]:sets},tick:{},done:[]};return D};
+test('added weight rises after three clean sets, holds otherwise, drops when too heavy',()=>{for(const[s,w]of[[[5,5,5],5],[[5,5,4],2.5],[[5,5],2.5],[[2,2,1],0]]){const D=lift(s);L.finish(D,N);assert.equal(D.p.w.wpull,w);assert.equal(D.h[0].items[0].w,2.5)}});
+test('a light week does not raise the weight',()=>{const D=lift([5,5]);L.finish(D,N+22*864e5);assert.equal(D.p.w.wpull,2.5)});
+test('rows build to 12 reps then restart',()=>{const D=fresh();const h=s=>D.h=[{id:'a',at:N,ph:'1',d:0,items:[{k:'row',step:0,unit:'reps',t:8,n:3,sets:s}]}];h([8,8,8]);assert.equal(L.rx(D,'row',N).t,9);h([12,12,12]);assert.equal(L.rx(D,'row',N).t,8)});
+test('weights survive a backup',()=>{const D=lift([5,5,5]);L.finish(D,N);const x=L.parse(L.encode(L.pull(D)));assert.equal(x.p.w.wpull,5);assert.equal(x.h[0].items[0].w,2.5)});
+test('each plan trains hamstrings once a week, and strength within three days',()=>{for(const p in PLAN){const d=PLAN[p][1];assert.equal(d.length,3);assert.equal(d.flat().filter(k=>k==='ham').length,1);if(p!=='1')assert.equal(d.flat().filter(k=>X[k]?.w).length>=3,true)}});
