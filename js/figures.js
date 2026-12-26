@@ -69,3 +69,5 @@ planche:ends('planche',FIG.push,
 export const BUILD={pull:FIG.row,dip:FIG.dip,push:['M8 78H94M12 58H38V78M12 58V78','','M26 55V33L57 51L90 73',[15,27]]};
 /* The drawing for an exercise at a step. Without a step, a skill shows its finished form. */
 export const drawing=(k,i,build)=>S[k]&&i!=null?STEP[k][i]:build&&BUILD[k]||FIG[k];
+/* Halfway between the left and right edges of a drawing, so it can be centred. */
+export const middle=f=>{const xs=[f[3][0]-7,f[3][0]+7];for(const p of f.slice(0,3))for(const [,c,a] of p.matchAll(/([MLHV])(\d+)/g))if(c!=='V')xs.push(+a);return(Math.min(...xs)+Math.max(...xs))/2};

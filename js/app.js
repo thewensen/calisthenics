@@ -1,7 +1,7 @@
 import {ITEMS,EXTRA,met} from './gear.js';
 import {S,F,X,PLAN,HOW,AB,KEYS,nameOf} from './program.js';
 import * as L from './logic.js';
-import {drawing} from './figures.js';
+import {drawing,middle} from './figures.js';
 import {D,user,accounts,state,prefs,savePrefs,save,sync,boot,watch,signUp,signIn,signOut,deleteAccount,resetEmail,newPassword,message} from './store.js';
 
 /* ---------- Small helpers ---------- */
@@ -9,7 +9,7 @@ const $=i=>document.getElementById(i),{num,clone}=L;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const I={back:'M15 5l-7 7 7 7',x:'M6 6l12 12M18 6L6 18',ok:'M5 12.5l4.5 4.5L19 7.5',go:'M9 5l7 7-7 7',today:'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8',skills:'M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8',progress:'M5 20v-7M12 20V5M19 20v-11',you:'M12 4a4 4 0 100 8 4 4 0 000-8M4 21c1-4 4-6 8-6s7 2 8 6'};
 const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
-const fig=(k,i)=>{const f=drawing(k,i,F[k]&&num(D.p.base[k])<1);return`<svg class="fig" viewBox="0 0 100 82" aria-hidden="true"><path class="gear" d="${f[0]}"/>${f[1]?`<path class="far" d="${f[1]}"/>`:''}<path d="${f[2]}"/><circle class="head" cx="${f[3][0]}" cy="${f[3][1]}" r="7"/></svg>`};
+const fig=(k,i,done)=>{const f=drawing(k,i,!done&&F[k]&&num(D.p.base[k])<1);return`<svg class="fig" viewBox="0 0 100 82" aria-hidden="true"><path class="gear" d="${f[0]}"/>${f[1]?`<path class="far" d="${f[1]}"/>`:''}<path d="${f[2]}"/><circle class="head" cx="${f[3][0]}" cy="${f[3][1]}" r="7"/></svg>`};
 const U={kg:'kg',s:'s',min:'min',reps:'reps'},dose=r=>r.kind==='bal'?r.t+' min':`${r.sets} × ${r.t}${r.unit==='s'?' s':''}`;
 const word=(n,u)=>u==='s'||u==='kg'?n+' '+u:u==='min'?n+' min':n+(n===1?' rep':' reps');
 const day=t=>new Date(t).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
@@ -39,13 +39,14 @@ const gearList=on=>`<div class="list">${Object.entries(ITEMS).map(([id,[n,d]])=>
 /* The exercise the session card shows: the skill the phase is named after, or that day's main move. */
 const LEAD={1:['pull','pistol','dip'],'2a':['muscleup','pistol','muscleup'],'2b':['backlever','pistol','backlever'],'3a':['frontlever','pistol','frontlever'],'3b':['planche','pistol','planche'],'3c':['onearm','pistol','onearm']};
 const lead1=(ph,d,keys)=>keys.includes(LEAD[ph][d])?LEAD[ph][d]:keys.find(k=>S[k]&&k!=='handstand')||keys[0];
-const figNow=k=>fig(k,L.rx(D,k).step);
+/* Session cards show the finished skill, not the step being trained. */
+const figGoal=k=>fig(k,null,true).replace('viewBox="0 0 100 82"',`viewBox="${middle(drawing(k))-50} 0 100 82"`);
 const sub=(k,r)=>!S[k]?r.name:`Step ${r.step+1} · ${r.name}`;
 function today(){const s=L.session(D),{keys,cuts}=L.fit(D,s),live=!!D.p.draft,w=L.week(D),star=lead1(s.ph,s.d,keys),mon=L.monday(Date.now()),sg=L.suggest(D),done=live?L.countSets(s):0,rested=!live&&D.h[0]&&same(D.h[0].at,Date.now());
   const wk=[...'MTWTFSS'].map((c,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const on=D.h.some(x=>same(x.at,d)),now=same(d,Date.now());return`<li class="${on?'on ':''}${now?'now':''}"${now?' aria-current="date"':''}><span>${c}</span><i>${on?ico('ok'):d.getDate()}</i></li>`}).join('');
   return`<div class="app in-v"><header><p class="soft">${day(Date.now())}</p><h1 tabindex="-1">${rested?'Good work today':live?'Pick up where you left off':'Ready to train'}</h1></header>
   <ul class="week" aria-label="This week">${wk}</ul>
-  <section class="hero"><div><p>${PLAN[s.ph][0]} · Week ${w} of 4</p><h2 class="big">Session ${AB[s.d]}</h2></div><div class="art">${figNow(star)}</div><p class="cap">Main exercise: <b>${S[star]?L.rx(D,star).name:nameOf(star)}</b></p>${btn('go',live?`Resume · ${done} set${done===1?'':'s'} done`:'Start session')}</section>
+  <section class="hero"><div><p>${PLAN[s.ph][0]} · Week ${w} of 4</p><h2 class="big">Session ${AB[s.d]}</h2></div><div class="art">${figGoal(star)}</div><p class="cap">Main focus: <b>${nameOf(star)}</b></p>${btn('go',live?`Resume · ${done} set${done===1?'':'s'} done`:'Start session')}</section>
   ${rested?'<p class="note">You already trained today. A rest day before the next session helps your joints keep up.</p>':''}
   ${w===4?'<p class="note"><span><b>Lighter week.</b> Half the sets. At the end, test your best on each skill.</span></p>':''}
   ${sg>D.p.phase&&!live?`<div class="note"><span><b>You’re ready for ${PLAN[sg][0]}.</b> Your numbers meet the targets for it.</span>${btn('phase','Switch plan','sml inv',sg)}</div>`:''}
@@ -149,7 +150,7 @@ function log(k,i,v,rest=true){const r=L.rx(D,k),l=logOf(k).slice();while(l.lengt
   const ns=nextSet(k,r);if(rest&&was==null&&r.kind!=='bal'&&ns>=0)W.t={m:'rest',t0:Date.now(),len:r.rest||prefs.rest,next:`Rest, then set ${ns+1}`};
   if(r.pv>0&&v>=r.pv&&!W.asked.has(k)){W.asked.add(k);show('pass',k)}}
 function summary(){const{rec,prs}=W.end,sets=rec.items.reduce((n,i)=>n+i.sets.length,0),star=lead1(rec.ph,rec.d,rec.items.map(i=>i.k)),late=!rec.min?'<1':rec.min;
-  return`<div style="grid-template-rows:auto 1fr auto"><section class="hero" style="margin-top:8px"><h1 class="big" tabindex="-1" style="font-size:clamp(40px,12vw,56px)">Session ${AB[rec.d]} done</h1><div class="art">${fig(star,rec.items.find(i=>i.k===star).step)}</div></section><div class="sec" style="align-content:start"><div class="stats"><div><b>${sets}</b><span class="soft sm">set${sets===1?'':'s'}</span></div><div><b>${late}</b><span class="soft sm">minutes</span></div><div><b>${L.streak(D)}</b><span class="soft sm">week streak</span></div></div>${prs.length?`<h2>New bests</h2><div class="list">${prs.map(x=>`<div class="row"><b>${nameOf(x.k)}</b><span class="dose">${word(x.v,x.unit)}</span></div>`).join('')}</div>`:''}<p class="soft">Next up is Session ${AB[D.p.next]}. Rest a day first.</p></div>${btn('close','Done','pri')}</div>`}
+  return`<div style="grid-template-rows:auto 1fr auto"><section class="hero" style="margin-top:8px"><h1 class="big" tabindex="-1" style="font-size:clamp(40px,12vw,56px)">Session ${AB[rec.d]} done</h1><div class="art">${figGoal(star)}</div></section><div class="sec" style="align-content:start"><div class="stats"><div><b>${sets}</b><span class="soft sm">set${sets===1?'':'s'}</span></div><div><b>${late}</b><span class="soft sm">minutes</span></div><div><b>${L.streak(D)}</b><span class="soft sm">week streak</span></div></div>${prs.length?`<h2>New bests</h2><div class="list">${prs.map(x=>`<div class="row"><b>${nameOf(x.k)}</b><span class="dose">${word(x.v,x.unit)}</span></div>`).join('')}</div>`:''}<p class="soft">Next up is Session ${AB[D.p.next]}. Rest a day first.</p></div>${btn('close','Done','pri')}</div>`}
 
 /* ---------- Bottom sheets ---------- */
 const show=(n,v)=>{sheet=[n,v];drawSheet()},hide=()=>{sheet=null;drawSheet()};
