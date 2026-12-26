@@ -49,8 +49,8 @@ a{color:inherit}[hidden]{display:none!important}
 .top .fig{height:200px}
 .stage{background:var(--card);border-radius:28px;padding:20px;display:grid;gap:14px}
 .lad{position:relative;display:grid}
-.lad li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;position:relative;padding-bottom:10px}
-.lad li::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}.lad li:last-child::before{display:none}.lad li.d::before{background:var(--ink)}
+.lad>li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;position:relative;padding-bottom:10px}
+.lad>li::before{content:"";position:absolute;left:16px;top:34px;bottom:0;width:2px;background:var(--line)}.lad>li:last-child::before{display:none}.lad>li.d::before{background:var(--ink)}
 .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--raise);font-weight:700;font-size:15px;color:var(--soft)}
 .lad .d .dot{background:var(--ink);color:var(--bg)}.lad .c .dot{background:var(--acc);color:var(--onacc)}
 .lad button.st{width:100%;min-height:44px;text-align:left;padding:4px 0 8px}
@@ -94,3 +94,4 @@ body:has(#play:not([hidden])) #toast{inset:calc(12px + env(safe-area-inset-top))
 .play:has(#kg-up) .ring{width:min(58vw,28dvh,250px)}.play:has(#kg-up) .big{font-size:64px}
 .play header .card{margin-top:14px;text-align:left}
 @media(max-height:680px){.play:has(#kg-up) .ring{width:18dvh}.play:has(#kg-up) .big{font-size:40px}.play:has(#kg-up) .mid{gap:10px}.play:has(#kg-up) .in .soft{font-size:13px}}
+.hero .cap{margin:-4px 0 -6px}

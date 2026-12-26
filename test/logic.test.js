@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';
+import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
 test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
   for(const p in PLAN)for(const d of PLAN[p][1])for(const k of d)assert.ok((S[k]||F[k]||X[k])&&FIG[k]&&HOW[k])});
@@ -27,3 +27,4 @@ test('with no equipment every session still has at least two exercises, none nee
 test('a missing pole keeps the flag on its base step, and says why',()=>{const D=fresh();D.p.steps.flag=2;D.p.gear=['bar'];const r=L.rx(D,'flag',N);assert.equal(r.step,0);assert.equal(r.pv,0);assert.match(r.warn,/pole/);D.p.gear=['bar','pole'];assert.equal(L.rx(D,'flag',N).step,2)});
 test('dips become push-ups without dip bars, and logged sets survive a gear change',()=>{const D=fresh();D.p.base.dip=5;D.p.gear=['bar'];assert.deepEqual(L.fit(D).cuts.map(c=>[c.k,c.to]),[['dip','push']]);D.p.draft={ph:'1',d:0,at:N-6e5,log:{push:[9]},tick:{},done:[]};D.p.gear=null;assert.equal(L.tidy(D.p).draft.log.push[0],9);assert.equal(L.finish(D,N).rec.items[0].k,'push')});
 test('an open bar counts as a bar, and equipment survives a backup',()=>{const D=fresh();D.p.gear=['high'];assert.ok(L.usable(D,'pull'));D.p.gear=['pole','bar','<x>'];assert.deepEqual(L.parse(L.encode(L.pull(D))).p.gear,['bar','pole']);assert.equal(L.tidy({}).gear,null)});
+test('every step has its own drawing that stays on the canvas',()=>{for(const k in S){assert.equal(STEP[k].length,S[k].st.length,k);for(const f of STEP[k]){assert.equal(f.length,4);for(const p of [f[0],f[1],f[2]])for(const n of p.match(/\d+/g)||[])assert.ok(+n<=100);assert.ok(f[3][1]>=7&&f[3][1]<=75)}}});
