@@ -94,7 +94,7 @@ export function finish(D,now=Date.now()){const d=D.p.draft;if(!d)return null;
       if(top>=0&&i.w>top&&Math.max(...i.sets)>=X[i.k].t)prs.push({k:i.k,v:i.w,unit:'kg'});
       if(i.sets.length>=i.n&&Math.min(...i.sets)>=X[i.k].t&&week(D,now)!==4)D.p.w[i.k]=kg(i.w+2.5);else if(Math.max(...i.sets)<3)D.p.w[i.k]=kg(i.w-2.5)}
     else if(F[i.k]){const b=num(D.p.base[i.k]);if(b>0&&m>b){D.p.base[i.k]=m;prs.push({k:i.k,v:m,unit:i.unit})}}
-    else if(i.unit!=='min'){const b=i.k+':'+i.step,was=D.p.best[b];if(m>i.t&&m>num(was)){D.p.best[b]=m;prs.push({k:i.k,v:m,unit:i.unit})}}}
+    else if(i.unit!=='min'){const b=i.k+':'+i.step,was=D.p.best[b];if(m>i.t&&m>num(was)){D.p.best[b]=m;prs.push({k:i.k,step:i.step,v:m,unit:i.unit})}}}
   const rec={id:'s'+now.toString(36),at:now,ph:d.ph,d:d.d,min:Math.min(600,Math.round((now-d.at)/6e4)),items};
   D.h=[rec,...D.h];D.p.next=(d.d+1)%3;D.p.draft=null;return{rec,prs}}
 

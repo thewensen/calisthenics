@@ -202,3 +202,5 @@ push:['M8 74H94','','M30 71V48L58 57L90 70',[20,41]]};
 export const AB=['A','B','C'];
 export const KEYS=Object.keys(S);
 export const nameOf=k=>(F[k]||X[k]||S[k]).n;
+/* What the person actually does: the step of a skill, or the strength exercise. Session lists use this as the title. */
+export const moveOf=(k,step=0)=>S[k]?S[k].st[step][0]:nameOf(k);

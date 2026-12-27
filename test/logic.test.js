@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
+import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
 import {M,WORKS,works,recent,upcoming,shade,bodyMap} from '../js/muscles.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
 test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
@@ -36,3 +36,5 @@ test('the muscle map counts recent sets, half for helpers, and skips older sessi
   D.h=[{at:N-864e5,items:[it('pull',0,'reps',[5,5,0]),it('handstand',6,'min',[10])]},{at:N-10*864e5,items:[it('ham',0,'reps',[8])]}];
   const w=recent(D,7,N);assert.equal(w.lats.n,2);assert.equal(w.front.n,5);assert.equal(w.traps.n,3.5);assert.deepEqual(w.traps.by,{pull:1,handstand:2.5});assert.equal(w.hams.n,0);assert.equal(recent(D,30,N).hams.n,1);
   const s=shade(w);assert.equal(s.front,4);assert.equal(s.hams,0);assert.equal(s.lats,2);assert.ok(upcoming(D,N).lats.n>0)});
+test('sessions are titled with the exercise, not the final skill',()=>{assert.equal(moveOf('handstand',1),'Wall walk-up');assert.equal(moveOf('lsit',0),'Support hold');assert.equal(moveOf('pull'),'Pull-ups');assert.equal(moveOf('row',0),'Inverted rows')});
+test('a new best on a skill says which step it was on',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{lsit:[20]},tick:{},done:[]};const{prs}=L.finish(D,N);assert.equal(prs[0].step,0)});
