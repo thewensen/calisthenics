@@ -28,16 +28,16 @@ export const upcoming=(D,now=Date.now())=>load(fit(D).keys.map(k=>{const r=rx(D,
 export const shade=l=>{const mx=Math.max(...Object.values(l).map(m=>m.n));return Object.fromEntries(Object.entries(l).map(([id,m])=>[id,m.n?Math.ceil(m.n/mx*4):0]))};
 
 /* The drawing. Points are for one half, x measured from the middle of the body; the other half is mirrored. */
-const BODY='4.5 24 5.5 32 13 37.5 24 41 31 48 32.5 62 34.5 76 39 90 41.5 106 44.5 115 43.5 125 39.5 126 37.5 117 37 107 31 94 27.5 82 23.5 67 21.5 62 21 74 17.5 90 19.5 104 23 120 22.5 142 17.5 162 18.5 180 13.5 200 13 210 17 217 9 219 6.5 212 7 200 4.5 182 6 164 3.5 142';
-const FORE='30.5 83.5 35 85.5 38.5 97 40 106 38 106.5 33 95';
-const FRONT_SHAPES=[['traps','6 34 12 38.5 19 41 10 41.5 4 39'],['front','21.5 42 27.5 44.5 31 52 31 62 26.5 57 22.5 50'],['chest','1 44.5 9 43 19.5 43.5 22 52 19 60 10 63 1 60.5'],['biceps','25 60 30 65 32.5 75 31 81.5 28 78 25 67'],['fore',FORE],
-  ['abs','1 65 8 65.5 8.5 74 1 74'],['abs','1 76 8.5 76 8.5 84.5 1 84.5'],['abs','1 86.5 8.5 86.5 8.5 95 1 95'],['abs','1 97 8.5 97 7 107 1 114'],
-  ['side','10.5 66 18.5 63.5 19 74 15.5 90 17.5 101 11 105 10.5 86'],['hips','10 108.5 18.5 103.5 20.5 111 14 116.5 6 118'],
-  ['quads','21 114 21.5 134 19.5 151 15.5 158 14.5 138 17 118.5'],['quads','14.5 119.5 12.8 138 12.5 156 9 148 8 132 10.5 120.5'],['quads','6.5 134 7.5 149 10.5 160 6.8 160 4.8 148'],
-  ['calves','15.8 168 17 181 13.5 197 13 182'],['calves','7 168 8.7 182 8.8 197 5.8 182']];
-const BACK_SHAPES=[['traps','1 28 4.5 33 12 39 20 41.5 12 49 6.5 61 1 75'],['traps','13.5 51 23 57.5 20.5 62.5 14 63 9 60'],['rear','22 42.5 28 45 31 53 31 61.5 25 56 15 49.5'],['lats','7.5 63 14 65.5 20 65 19.5 76 15.5 89 9.5 94 3.5 79'],['triceps','25 60 30 64 32.5 75 31 81.5 28 78 25 67'],['fore',FORE],
-  ['lower','1 80 6.5 93 9.5 98 7.5 105 1 106'],['glutes','1 109 9 106.5 17.5 107 21.5 117 17 126 7 127 1 121'],['hams','3.8 131 10 130.5 10.3 148 8.5 162 6 159 4.3 145'],['hams','12.5 130.5 20.5 127 21 142 17 160 13.2 158 12.3 145'],
-  ['calves','6.7 167 10.7 170 10.5 185 7.8 191 5.3 180'],['calves','12.7 170 16.3 167 17.7 180 14.2 191 12.3 185']];
+const BODY='5.5 23 6.5 30 14 35 25 38.5 34 43 38.5 52 39.5 63 42.3 74 41.8 84 46 92 47 102 47 112 49.5 120 48.5 130 44.5 131 42.5 122 42 112 36.5 99 32.5 86 28.8 76 27.5 66 26.5 74 22 89 17 101 18 110 21 122 21.5 142 17 163 17.5 180 13 200 12.5 210 16.5 217 8.5 219 6 212 6.5 200 4.5 182 5.5 164 3.5 142';
+const ARM='30 64 36.5 66 40.7 75 39.2 85 33.3 82.5 29.9 72',FORE='35.5 87.5 40.5 86 45 96 45.5 110 42.8 110 38 98';
+const FRONT_SHAPES=[['traps','7 30.5 14 36 23 39.5 11 40.5 4.5 38'],['front','25 40.5 33 44 37.5 53 37.2 64.5 32 61 27.5 51'],['chest','1 43.5 11 41.5 23.5 42 27 52 23.5 62 12 65.5 1 62.5'],['biceps',ARM],['fore',FORE],
+  ['abs','1 65 8.5 67.5 9 76.5 1 75.5'],['abs','1 77.5 9 78.5 9 87 1 86.5'],['abs','1 88.5 9 89 8.8 97 1 97'],['abs','1 99 8.5 99 7 109 1 116'],
+  ['side','11.3 68.5 23.5 65 23 77 17.5 91 14.8 101 16 107 11 107 11 88'],['hips','10 110 16.5 107.5 19 113.5 13 119.5 6 121'],
+  ['quads','19.7 117.5 20 136 18 152 14.5 159 13.5 140 15.5 121.5'],['quads','13.2 122.5 11.8 140 11.5 157 8.5 149 7.5 134 9.5 123.5'],['quads','6 136 7 150 9.7 161 6.3 161 4.5 149'],
+  ['calves','15 168 16 181 12.7 197 12.2 182'],['calves','6.8 168 8.2 182 8.3 197 5.6 182']];
+const BACK_SHAPES=[['traps','1 26 5 32 13 36.5 24 39.5 14 48 7.5 61 1 78'],['traps','15 50.5 27 57.5 25 63.5 16.5 64 10 60.5'],['rear','26 40.5 33.5 44 37.5 53 37.2 63.5 30 57 17 48.5'],['lats','8.5 63 16.5 66 25.5 66 24.5 77 19 91 10 98 3.5 82'],['triceps',ARM],['fore',FORE],
+  ['lower','1 83 6.5 96 9.5 101 7.5 108 1 108'],['glutes','1 111 9 108.5 16.5 109.5 20 119 16 128 7 129 1 123'],['hams','3.8 133 9.5 132.5 9.8 149 8.2 163 5.8 160 4.3 147'],['hams','11.8 132.5 19.3 129 20 143 16 161 12.7 159 11.7 147'],
+  ['calves','6.4 167 10.1 170 9.9 185 7.4 191 5.1 180'],['calves','12 170 15.4 167 16.6 180 13.4 191 11.6 185']];
 const pts=s=>{const a=s.split(' ').map(Number);return a.flatMap((x,i)=>i%2?[]:[[x,a[i+1]]])},r2=n=>+n.toFixed(2);
 /* A smooth closed line through the points. t is how round it is. */
 const curve=(p,t)=>{const n=p.length,at=i=>p[(i+n)%n];return`M${p[0].map(r2)}`+p.map((b,i)=>{const a=at(i-1),c=at(i+1),d=at(i+2);return`C${r2(b[0]+(c[0]-a[0])*t)} ${r2(b[1]+(c[1]-a[1])*t)} ${r2(c[0]-(d[0]-b[0])*t)} ${r2(c[1]-(d[1]-b[1])*t)} ${r2(c[0])} ${r2(c[1])}`}).join('')+'Z'};
@@ -45,4 +45,4 @@ const flip=p=>p.map(([x,y])=>[-x,y]),half=pts(BODY),OUT=curve([...half,[0,119],.
 const shapes=l=>l.map(([id,s])=>{const p=pts(s);return[id,curve(p,.13)+curve(flip(p),.13)]});
 const VIEWS=[['Front',shapes(FRONT_SHAPES)],['Back',shapes(BACK_SHAPES)]];
 /* sh = shades from shade(), on = the muscle picked by the person */
-export const bodyMap=(sh,on)=>VIEWS.map(([n,l])=>`<figure><svg class="man" viewBox="-47 1 94 220" role="img" aria-label="${n} of the body, shaded by sets. The list below has the numbers."><g class="skin"><ellipse cx="0" cy="15" rx="9.5" ry="12.5"/><path d="${OUT}"/></g>${l.map(([id,d])=>`<path class="m${sh[id]}${on===id?' on':''}" data-a="muscle" data-v="${id}" d="${d}"/>`).join('')}</svg><figcaption>${n}</figcaption></figure>`).join('');
+export const bodyMap=(sh,on)=>VIEWS.map(([n,l])=>`<figure><svg class="man" viewBox="-51 1 102 220" role="img" aria-label="${n} of the body, shaded by sets. The list below has the numbers."><g class="skin"><ellipse cx="0" cy="14.5" rx="8.6" ry="11.8"/><path d="${OUT}"/></g>${l.map(([id,d])=>`<path class="m${sh[id]}${on===id?' on':''}" data-a="muscle" data-v="${id}" d="${d}"/>`).join('')}</svg><figcaption>${n}</figcaption></figure>`).join('');
