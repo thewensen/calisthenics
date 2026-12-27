@@ -21,7 +21,7 @@ export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};
   if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
   p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[num(m.step)]&&stamp(m.at)).map(m=>({k:m.k,step:num(m.step),at:stamp(m.at)}));
   const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:(Array.isArray(r.done)?r.done:[]).filter(known).map(item)};
-    for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)])){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;p.draft=q}
+    for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)])){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;for(const t of Object.keys(r.tick||{}).slice(0,60))if(/^w-[a-z-]{1,20}$/.test(t)&&r.tick[t]===true)q.tick[t]=true;p.draft=q}
   return p}
 export const tidyHist=h=>(Array.isArray(h)?h:[]).filter(s=>s&&/^[\w-]{1,40}$/.test(s.id)&&stamp(s.at)&&Object.hasOwn(PLAN,s.ph)).map(s=>({id:s.id,at:stamp(s.at),ph:s.ph,d:num(s.d)%3,min:num(s.min),items:(Array.isArray(s.items)?s.items:[]).filter(known).map(item)})).sort((a,b)=>b.at-a.at);
 

@@ -103,3 +103,4 @@ body:has(#play:not([hidden])) #toast{inset:calc(12px + env(safe-area-inset-top))
 .said{min-height:48px}.mus{min-height:48px}.mus i{display:inline-block;width:14px;height:14px;border-radius:4px;background:var(--m);margin-right:12px;vertical-align:-1px}.mus[aria-pressed=true] b{color:var(--acc)}
 .card:has(.men)>.chips{margin:0;padding:2px;gap:4px}.card:has(.men) .chip{flex:1 0 auto;padding:0 10px;text-align:center}
 @media(max-width:350px){.card:has(.men) .chip{padding:0 6px;font-size:14px}}
+.wu{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}.wu>.link{margin-top:4px}

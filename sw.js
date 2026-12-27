@@ -1,5 +1,5 @@
 /* Offline support. Raise VERSION with every release so phones pick up the new files. */
-const VERSION='cali-9',FILES=['./','index.html','css/app.css','js/app.js','js/logic.js','js/program.js','js/gear.js','js/figures.js','js/muscles.js','js/store.js','js/config.js','fonts/archivo.woff2','manifest.webmanifest','icons/192.png'];
+const VERSION='cali-10',FILES=['./','index.html','css/app.css','js/app.js','js/logic.js','js/program.js','js/gear.js','js/figures.js','js/muscles.js','js/warmup.js','js/store.js','js/config.js','fonts/archivo.woff2','manifest.webmanifest','icons/192.png'];
 addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>skipWaiting())));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('cali-')&&x!==VERSION).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

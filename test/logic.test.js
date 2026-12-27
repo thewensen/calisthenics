@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
+import {warmup} from '../js/warmup.js';
 import {M,WORKS,works,recent,upcoming,shade,bodyMap} from '../js/muscles.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
 test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
@@ -38,3 +39,10 @@ test('the muscle map counts recent sets, half for helpers, and skips older sessi
   const s=shade(w);assert.equal(s.front,4);assert.equal(s.hams,0);assert.equal(s.lats,2);assert.ok(upcoming(D,N).lats.n>0)});
 test('sessions are titled with the exercise, not the final skill',()=>{assert.equal(moveOf('handstand',1),'Wall walk-up');assert.equal(moveOf('lsit',0),'Support hold');assert.equal(moveOf('pull'),'Pull-ups');assert.equal(moveOf('row',0),'Inverted rows')});
 test('a new best on a skill says which step it was on',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{lsit:[20]},tick:{},done:[]};const{prs}=L.finish(D,N);assert.equal(prs[0].step,0)});
+test('every session gets a warm-up for its own exercises that needs no missing equipment',()=>{for(const gear of [null,[],['bar'],Object.keys(ITEMS)])for(const top of [0,1,2,99]){const D=fresh();D.p.gear=gear;for(const k in S)D.p.steps[k]=Math.min(top,S[k].st.length);
+  for(const p in PLAN)PLAN[p][1].forEach((_,d)=>{const s={ph:p,d,log:{}},w=warmup(D,s),used=new Set(w.items.flatMap(x=>x.use)),ids=w.items.map(x=>x.id);assert.equal(ids[0],'pulse');assert.equal(new Set(ids).size,ids.length);assert.ok(w.min>=5&&w.min<=14,p+d+w.min);
+    for(const k of L.fit(D,s).keys)assert.ok(used.has(moveOf(k,L.rx(D,k).step)),k);
+    if(gear&&!gear.length)assert.ok(!ids.includes('scap'))})}});
+test('warm-ups differ by session, and easy sets follow the step',()=>{const D=fresh(),ids=d=>warmup(D,{ph:'1',d,log:{}}).items.map(x=>x.id);assert.ok(ids(0).includes('scap')&&!ids(0).includes('ankle'));assert.ok(ids(1).includes('ankle'));
+  const easy=()=>warmup(D,{ph:'3a',d:0,log:{}}).items.find(x=>x.id==='easy-frontlever').n;assert.equal(easy(),'Foot-assisted pull-ups');D.p.steps.frontlever=3;assert.equal(easy(),'Tuck front lever')});
+test('ticked warm-up drills are kept with the draft, and junk is not',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{},tick:{'w-wrist':true,'w-<x>':true,zzz:true},done:[]};assert.deepEqual(L.tidy(D.p).draft.tick,{'w-wrist':true})});
