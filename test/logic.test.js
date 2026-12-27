@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
+import {M,WORKS,works,recent,upcoming,shade,bodyMap} from '../js/muscles.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
 test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
   for(const p in PLAN)for(const d of PLAN[p][1])for(const k of d)assert.ok((S[k]||F[k]||X[k])&&FIG[k]&&HOW[k])});
@@ -29,3 +30,9 @@ test('dips become push-ups without dip bars, and logged sets survive a gear chan
 test('an open bar counts as a bar, and equipment survives a backup',()=>{const D=fresh();D.p.gear=['high'];assert.ok(L.usable(D,'pull'));D.p.gear=['pole','bar','<x>'];assert.deepEqual(L.parse(L.encode(L.pull(D))).p.gear,['bar','pole']);assert.equal(L.tidy({}).gear,null)});
 test('every step has its own drawing that stays on the canvas',()=>{for(const k in S){assert.equal(STEP[k].length,S[k].st.length,k);for(const f of STEP[k]){assert.equal(f.length,4);for(const p of [f[0],f[1],f[2]])for(const n of p.match(/\d+/g)||[])assert.ok(+n<=100);assert.ok(f[3][1]>=7&&f[3][1]<=75)}}});
 test('step names follow one format: a short exercise name with no list or notes',()=>{for(const k in S){const n=S[k].st.map(x=>x[0]);assert.equal(new Set(n).size,n.length);for(const x of n)assert.match(x,/^[A-Z][A-Za-z-]*( [A-Za-z-]+){0,4}$/,x);assert.ok(n.at(-1).startsWith('Full '),n.at(-1))}});
+test('every exercise and step names real muscles, and the map draws them all',()=>{for(const k of Object.keys({...S,...F,...X})){assert.equal(WORKS[k].length,S[k]?S[k].st.length:1,k);WORKS[k].forEach((_,i)=>{const a=works(k,i).flat();assert.equal(new Set(a).size,a.length,k+i);for(const m of a)assert.ok(M[m],k+i+m)})}
+  const svg=bodyMap(shade(recent(fresh(),7,N)));for(const m in M)assert.ok(svg.includes(`data-v="${m}"`),m)});
+test('the muscle map counts recent sets, half for helpers, and skips older sessions',()=>{const D=fresh(),it=(k,step,unit,sets)=>({k,step,unit,t:1,n:1,sets});
+  D.h=[{at:N-864e5,items:[it('pull',0,'reps',[5,5,0]),it('handstand',6,'min',[10])]},{at:N-10*864e5,items:[it('ham',0,'reps',[8])]}];
+  const w=recent(D,7,N);assert.equal(w.lats.n,2);assert.equal(w.front.n,5);assert.equal(w.traps.n,3.5);assert.deepEqual(w.traps.by,{pull:1,handstand:2.5});assert.equal(w.hams.n,0);assert.equal(recent(D,30,N).hams.n,1);
+  const s=shade(w);assert.equal(s.front,4);assert.equal(s.hams,0);assert.equal(s.lats,2);assert.ok(upcoming(D,N).lats.n>0)});

@@ -2,6 +2,7 @@ import {ITEMS,EXTRA,met} from './gear.js';
 import {S,F,X,PLAN,HOW,AB,KEYS,nameOf} from './program.js';
 import * as L from './logic.js';
 import {drawing,middle} from './figures.js';
+import {M,recent,upcoming,shade,bodyMap} from './muscles.js';
 import {D,user,accounts,state,prefs,savePrefs,save,sync,boot,watch,signUp,signIn,signOut,deleteAccount,resetEmail,newPassword,message} from './store.js';
 
 /* ---------- Small helpers ---------- */
@@ -68,10 +69,21 @@ function skill(k){const s=S[k],i=L.idx(D,k),own=L.owned(D,k),c=s.st[i],b=D.p.bes
   <section class="sec"><h2>The ladder</h2><ol class="lad">${s.st.map((x,j)=>{const on=open===null?j===i:open===j;return`<li class="${j<i?'d':j===i?'c':''}"><span class="dot">${j<i?ico('ok'):j+1}</span><div class="body"><button class="st" data-a="step" data-v="${j}" id="st-${j}" aria-expanded="${on}"><b>${x[0]}</b><br><span class="soft sm">Pass: ${x[1]}</span></button>${on?`<div class="sec"><div style="width:130px">${fig(k,j)}</div><p><b>Train:</b> ${x[7]}</p>${kit(k,j)}${cues(k,j)}</div>`:''}</div></li>`}).join('')}</ol></section>
   <section class="sec"><h2>Support work</h2><p>${s.sup}</p></section>${i?btn('down','Go back one step','',k):''}</div>`}
 
+/* ---------- Muscle map ---------- */
+let mapOf=null,muscle=null,mapAll=false;
+const setsOf=n=>`${n} set${n===1?'':'s'}`;
+function muscles(){const wk=recent(D,7),any=l=>Object.values(l).some(m=>m.n),on=mapOf||(any(wk)?'7':'next'),l=on==='7'?wk:on==='30'?recent(D,30):upcoming(D),sh=shade(l),
+  ids=Object.keys(M).sort((a,b)=>l[b].n-l[a].n),none=ids.filter(i=>!l[i].n).map(i=>M[i].toLowerCase()),p=muscle&&l[muscle];
+  const said=!any(l)?`No sessions in the last ${on} days.`:p?`<b>${M[muscle]}: ${p.n?setsOf(p.n):on==='next'?'not in this one':'not trained'}</b>${p.n?`<br><span class="soft sm">${Object.entries(p.by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${nameOf(k)} ${n}`).join(', ')}</span>`:''}`:'Tap a muscle to see what trains it.';
+  return`<section class="card sec"><h2>Muscles</h2>${pick('map',[['7','7 days'],['30','30 days'],['next',D.p.draft?'This session':'Next session']],on,'What the map shows')}
+  <div class="men">${bodyMap(sh,muscle)}</div><div class="key soft sm" aria-hidden="true"><span>Less</span>${[1,2,3,4].map(i=>`<i class="m${i}"></i>`).join('')}<span>More</span></div>
+  <p class="said" role="status">${said}</p>${any(l)?`${none.length?`<p class="soft sm">${on==='next'?'Not in this one':'Not trained'}: ${none.join(', ')}.</p>`:''}<button class="link" data-a="mapall" id="mapall" aria-expanded="${mapAll}">${mapAll?'Hide the list':'See every muscle'}</button>${mapAll?`<div class="list">${ids.map(i=>`<button class="row mus" data-a="muscle" data-v="${i}" id="mu-${i}" aria-pressed="${muscle===i}"><span><i class="m${sh[i]}"></i><b>${M[i]}</b></span><span class="dose">${setsOf(l[i].n)}</span></button>`).join('')}</div><p class="soft sm">A muscle that helps gets half a set. Two minutes of balance practice count as one set.</p>`:''}`:''}</section>`}
+
 /* ---------- Progress ---------- */
 function progress(){const w=L.weeks(D),mx=Math.max(3,...w.map(x=>x.n)),st=L.streak(D);
   return`<div class="app in-v"><header><h1 tabindex="-1">Progress</h1></header>
   <div class="stats"><div><b>${D.h.length}</b><span class="soft sm">session${D.h.length===1?'':'s'}</span></div><div><b>${st}</b><span class="soft sm">week streak</span></div><div><b>${L.passed(D)}</b><span class="soft sm">steps passed</span></div></div>
+  ${muscles()}
   <section class="card sec"><h2>Sessions per week</h2><div class="bars">${w.map((x,i)=>`<div class="${i===7?'cur':x.n?'has':''}"><i style="height:${Math.max(6,x.n/mx*100)}%">${x.n||''}</i><span>${i===7?'Now':x.from.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})}</span></div>`).join('')}</div></section>
   ${D.h.some(s=>s.items.some(i=>i.w!=null))?`<section class="sec"><h2>Added weight</h2><div class="list">${Object.keys(X).filter(k=>X[k].w).map(k=>{const a=D.h.flatMap(s=>s.items).filter(i=>i.k===k);return a.length?`<div class="it"><span class="th">${fig(k)}</span><span><b>${X[k].n}</b><br><span class="soft sm">Started at ${a.at(-1).w} kg</span></span><span class="dose">${Math.max(...a.map(i=>i.w))} kg</span></div>`:''}).join('')}</div></section>`:''}
   ${D.p.ms.length?`<section class="sec"><h2>Steps passed</h2><div class="list">${D.p.ms.slice(0,8).map(m=>`<div class="it"><span class="th">${fig(m.k,m.step)}</span><span><b>${S[m.k].st[m.step][0]}</b><br><span class="soft sm">${S[m.k].n}</span></span><span class="soft sm">${new Date(m.at).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span></div>`).join('')}</div></section>`:''}
@@ -194,7 +206,7 @@ filt(v){filt=v;draw()},skill(v){hide();nav('skill/'+v)},back(){nav('skills')},st
 best(v){show('best',v)},savebest(v){const i=L.idx(D,v),b=num($('bestv').value),x=S[v].st[i];D.p.best[v+':'+i]=b;save();hide();draw();if(b>=x[2])show('pass',v);else toast('Best saved. Your sets are updated.')},
 up(v){hide();const o=L.idx(D,v);if(W){W.sel=W.val=W.t=null}undoable(o+1>=S[v].st.length?`${S[v].n}: you own it`:`Step ${o+2}: ${S[v].st[o+1][0]}`,()=>L.moveUp(D,v));open=null;draw()},
 down(v){undoable('Moved back one step',()=>L.moveDown(D,v));open=null;draw()},
-more(){shown+=30;draw()},log(v){show('log',v)},dellog(v){hide();undoable('Session deleted',()=>{D.h=D.h.filter(s=>s.id!==v)},v)},
+more(){shown+=30;draw()},map(v){mapOf=v;draw()},muscle(v){muscle=muscle===v?null:v;draw()},mapall(){mapAll=!mapAll;draw()},log(v){show('log',v)},dellog(v){hide();undoable('Session deleted',()=>{D.h=D.h.filter(s=>s.id!==v)},v)},
 nud(v,b){const i=$(v);i.value=Math.max(0,Math.min(300,num(i.value)+ +b.dataset.d));i.dispatchEvent(new Event('change',{bubbles:true}))},
 rest(v){prefs.rest=+v;savePrefs();draw()},theme(v){prefs.theme=v;savePrefs();theme();draw()},sound(v){prefs.sound=v==='true';savePrefs();draw();beep(2)},
 retest(){ob={i:0,steps:clone(D.p.steps),base:clone(D.p.base),gear:[...D.p.gear||[]],again:true};draw(true)},block(){undoable('Back to week 1',()=>{D.p.block=Date.now()})},

@@ -95,3 +95,11 @@ body:has(#play:not([hidden])) #toast{inset:calc(12px + env(safe-area-inset-top))
 .play header .card{margin-top:14px;text-align:left}
 @media(max-height:680px){.play:has(#kg-up) .ring{width:18dvh}.play:has(#kg-up) .big{font-size:40px}.play:has(#kg-up) .mid{gap:10px}.play:has(#kg-up) .in .soft{font-size:13px}}
 .hero .cap{margin:-4px 0 -6px}
+/* muscle map */
+.m0{--m:color-mix(in oklab,var(--ink) 14%,var(--card))}.m1{--m:color-mix(in oklab,var(--acc) 30%,var(--card))}.m2{--m:color-mix(in oklab,var(--acc) 52%,var(--card))}.m3{--m:color-mix(in oklab,var(--acc) 76%,var(--card))}.m4{--m:var(--acc)}
+.men{display:grid;grid-template-columns:1fr 1fr;gap:8px}.men figure{margin:0;text-align:center;color:var(--soft);font-size:15px}.man{display:block;width:100%;max-height:380px}
+.man .skin{fill:var(--raise)}.man>path{fill:var(--m);cursor:pointer;transition:fill .2s}.man .on{stroke:var(--ink);stroke-width:1.4;stroke-linejoin:round}
+.key{display:flex;align-items:center;justify-content:center;gap:4px}.key i{width:28px;height:10px;border-radius:3px;background:var(--m)}.key span{margin:0 6px}
+.said{min-height:48px}.mus{min-height:48px}.mus i{display:inline-block;width:14px;height:14px;border-radius:4px;background:var(--m);margin-right:12px;vertical-align:-1px}.mus[aria-pressed=true] b{color:var(--acc)}
+.card:has(.men)>.chips{margin:0;padding:2px;gap:4px}.card:has(.men) .chip{flex:1 0 auto;padding:0 10px;text-align:center}
+@media(max-width:350px){.card:has(.men) .chip{padding:0 6px;font-size:14px}}
