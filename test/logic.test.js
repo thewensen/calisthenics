@@ -55,3 +55,12 @@ test('every exercise sets its own rest, longer for harder steps',()=>{for(const 
   for(const k of[...Object.keys(F),...Object.keys(F).map(k=>k+'0'),...Object.keys(X)])assert.equal(REST[k].length,1,k);
   for(const v of Object.values(REST).flat())assert.ok(v>=60&&v<=240);
   const D=fresh();assert.equal(L.rx(D,'handstand',N).rest,60);assert.equal(L.rx(D,'pull',N).rest,120);D.p.base.pull=5;assert.equal(L.rx(D,'pull',N).rest,150);D.p.steps.planche=6;assert.equal(L.rx(D,'planche',N).rest,240)});
+test('strength reps can go past the number, leaving 1 to 2 in reserve',()=>{const D=fresh();D.p.base.pull=10;const r=L.rx(D,'pull',N);assert.equal(r.effort,'Do 7 or more. Stop with 1 to 2 reps left.');assert.match(r.tip,/new best/);D.p.base.pull=0;assert.equal(L.rx(D,'pull',N).effort,'Do 3 clean reps. Stop with 1 rep left.')});
+test('rows go past the number up to the cap, and never past it',()=>{const D=fresh();assert.equal(L.rx(D,'row',N).effort,'Do 8 or more, up to 12. Stop with 1 rep left.');
+  D.h=[{id:'a',at:N,ph:'1',d:0,items:[{k:'row',step:0,unit:'reps',t:11,n:3,sets:[11,11,11]}]}];assert.equal(L.rx(D,'row',N).effort,'Do 12, no more. Stop with 1 rep left.')});
+test('weighted sets stop at the number',()=>{for(const k of['wpull','wdip'])assert.equal(L.rx(fresh(),k,N).effort,'Stop at 5, even if you have more.')});
+test('skill holds and reps stay close to the number',()=>{const D=fresh();assert.equal(L.rx(D,'lsit',N).effort,'Stay close to 15 s. Stop 2 to 3 s before form slips.');assert.equal(L.rx(D,'pistol',N).effort,'Stay close to 12. Stop with 1 clean rep left.');
+  D.p.steps.muscleup=5;assert.equal(L.rx(D,'muscleup',N).effort,'Do 1 clean rep. Add another only if it stays clean.')});
+test('the lighter week and owned skills stop at the number',()=>{const D=fresh(),late=N+22*864e5;D.p.base.pull=10;for(const k of['pull','row','wpull','lsit','pistol'])assert.match(L.rx(D,k,late).effort,/^Lighter week: stop at \d+( s)?\.$/,k);assert.equal(L.rx(D,'pull',late).tip,'');
+  D.p.steps.lsit=S.lsit.st.length;assert.match(L.rx(D,'lsit',N).effort,/^Keep it easy: stop at \d+ s\.$/)});
+test('every exercise and step has effort guidance',()=>{for(const k of Object.keys({...S,...F,...X}))for(let i=0;i<=(S[k]?.st.length??0);i++)for(const w of[0,22]){const D=fresh();if(S[k])D.p.steps[k]=i;assert.match(L.rx(D,k,N+w*864e5).effort,/\.$/,k+i)}});

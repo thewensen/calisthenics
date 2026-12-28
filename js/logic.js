@@ -44,14 +44,25 @@ export function suggest(D){const b=D.p.base;
 export const secs=b=>b<=5?2:Math.max(3,Math.round(b*.65));
 const lastFor=(D,k,step)=>{for(const s of D.h)for(const i of s.items)if(i.k===k&&i.step===step&&i.sets.length)return i;return null};
 
+/* How hard to push: where to stop relative to the number. General coaching judgement. */
+function effort(r,light){const n=r.t+(r.unit==='s'?' s':''),x=X[r.k];
+  if(r.kind==='bal')return'Use the time for clean tries. Rest when they get sloppy.';
+  if(light)return`Lighter week: stop at ${n}.`;
+  if(r.own)return`Keep it easy: stop at ${n}.`;
+  if(x?.w)return`Stop at ${n}, even if you have more.`;
+  if(x)return r.t<x.cap?`Do ${n} or more, up to ${x.cap}. Stop with 1 rep left.`:`Do ${n}, no more. Stop with 1 rep left.`;
+  if(F[r.k])return r.zero?`Do ${n} clean reps. Stop with 1 rep left.`:`Do ${n} or more. Stop with 1 to 2 reps left.`;
+  if(r.kind==='hold')return`Stay close to ${n}. Stop 2 to 3 s before form slips.`;
+  return r.t===1?'Do 1 clean rep. Add another only if it stays clean.':`Stay close to ${n}. Stop with 1 clean rep left.`}
+
 /* Today's prescription for one exercise. */
 export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
   if(X[k]){const x=X[k],l=lastFor(D,k,0);let t=x.t;
     if(!x.w&&l){const m=Math.min(...l.sets);t=m>=x.cap?x.t:m>=l.t&&l.sets.length>=l.n&&!light?Math.min(x.cap,m+1):Math.max(x.t,Math.min(m,l.t))}
-    r={k,step:0,unit:'reps',kind:'reps',pv:0,sets:x.sets,t,how:x.how,name:x.w?`Strength · ${D.p.w[k]} kg added`:`Strength · ${x.t} to ${x.cap} reps`,goal:'Leave 1 rep in reserve on each set.',side:'',warn:'',w:x.w?D.p.w[k]:undefined};
+    r={k,step:0,unit:'reps',kind:'reps',pv:0,sets:x.sets,t,how:x.how,name:x.w?`Strength · ${D.p.w[k]} kg added`:`Strength · ${x.t} to ${x.cap} reps`,goal:x.w?`Get ${x.cap} on every set to add 2.5 kg.`:`Work up to ${x.cap} reps on every set.`,side:'',warn:'',w:x.w?D.p.w[k]:undefined};
     if(!x.w&&l&&Math.min(...l.sets)>=x.cap)r.warn=k==='row'?'You reached 12. Raise your feet to make it harder.':'You reached 12. Slow each lower to 4 seconds.';
   }else if(F[k]){const f=F[k],b=num(D.p.base[k]);
-    r=b<1?{sets:f.zero[0],t:f.zero[1],how:f.zero[2],name:'Strength · Build-up'}:{sets:k==='pull'?4:3,t:Math.max(1,Math.round(b*.65)),how:'Stop 1 to 2 reps before failure',name:'Strength · Full range'};
+    r=b<1?{sets:f.zero[0],t:f.zero[1],how:f.zero[2],name:'Strength · Build-up',zero:true}:{sets:k==='pull'?4:3,t:Math.max(1,Math.round(b*.65)),how:'Full range, no swinging',name:'Strength · Full range'};
     r={...r,k,step:0,unit:'reps',kind:'reps',pv:0,goal:`Target ${f.goal} strict reps. Your best is ${b}.`,side:'',warn:''};
   }else{const s=S[k],own=owned(D,k);let i=own?s.st.length-1:idx(D,k),warn='';
     const b0=D.p.best[k+':'+i];
@@ -67,7 +78,8 @@ export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
     if(own)r.sets=Math.min(3,sets);
     if(k==='hspu'&&i>=7&&!owned(D,'handstand'))r.warn='This step needs a 30 s freestanding handstand. Finish the handstand ladder first.'}
   if(light&&r.kind!=='bal')r.sets=Math.ceil(r.sets/2);
-  r.rest=REST[gkey(D,k)][r.step];
+  r.rest=REST[gkey(D,k)][r.step];r.effort=effort(r,light);
+  r.tip=F[k]&&!r.zero&&!light?'About every 2 weeks, push the last set harder to try for a new best. Your number only goes up when your best does.':'';
   return r}
 export const session=D=>D.p.draft||{ph:D.p.phase,d:D.p.next,log:{},tick:{},done:[]};
 /* The session's exercises, fitted to the person's equipment. cuts = [{k, to, need}] says what changed. */
