@@ -131,6 +131,8 @@ function account(){return`<div class="app in-v"><div class="bar"><button class="
 let lock=null,audio=null;
 const wake=async on=>{try{if(on&&!lock){lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>{lock=null}}else if(!on){await lock?.release();lock=null}}catch{}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&W)wake(true)});
+/* Opening audio can pause the phone's music, so do it only when a timer may beep, and ask iOS to mix with other apps. */
+const unlock=()=>{if(!prefs.sound)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient';audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}};
 const beep=(n=1)=>{if(!prefs.sound)return;try{for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.22;o.frequency.value=i===n-1&&n>1?1040:780;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17)}navigator.vibrate?.(n>1?[90,60,90]:60)}catch{}};
 const pages=()=>['warm',...L.keysOf(D,D.p.draft),'support'];
 const logOf=k=>D.p.draft.log[k]||[];
@@ -217,7 +219,7 @@ up(v){hide();const o=L.idx(D,v);if(W&&pages()[W.p]===v){W.sel=W.val=W.t=null}und
 down(v){undoable('Moved back one step',()=>L.moveDown(D,v));open=null;draw()},
 more(){shown+=30;draw()},map(v){mapOf=v;draw()},muscle(v){muscle=muscle===v?null:v;draw()},mapall(){mapAll=!mapAll;draw()},log(v){show('log',v)},dellog(v){hide();undoable('Session deleted',()=>{D.h=D.h.filter(s=>s.id!==v)},v)},
 nud(v,b){const i=$(v);i.value=Math.max(0,Math.min(300,num(i.value)+ +b.dataset.d));i.dispatchEvent(new Event('change',{bubbles:true}))},
-rest(v){prefs.rest=+v;savePrefs();draw()},theme(v){prefs.theme=v;savePrefs();theme();draw()},sound(v){prefs.sound=v==='true';savePrefs();draw();beep(2)},
+rest(v){prefs.rest=+v;savePrefs();draw()},theme(v){prefs.theme=v;savePrefs();theme();draw()},sound(v){prefs.sound=v==='true';savePrefs();draw();unlock();beep(2)},
 retest(){ob={i:0,steps:clone(D.p.steps),base:clone(D.p.base),gear:[...D.p.gear||[]],again:true};draw(true)},block(){undoable('Back to week 1',()=>{D.p.block=Date.now()})},
 export(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L.pull(D))],{type:'application/json'}));const d=new Date();a.download=`calisthenics-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)},
 import(){show('import')},usecode(){take($('code').value)},doimport(){const x=sheet[1];hide();Object.assign(D,L.merge(D,x));ob=null;save(...D.h.map(s=>s.id));go('today');draw(true);toast('Your training is in')},
@@ -248,7 +250,7 @@ stop(){const t=W.t,e=(Date.now()-t.t0)/1000;W.t=null;if(t.m==='hold'&&e>=4)log(t
 skip(){W.t=null;play()},plus(){W.t.len+=30;play()},
 finish(){hide();const r=L.finish(D);if(!r)return;save(r.rec.id);W.t=null;W.end=r;play();$('play').scrollTop=0},close(){go('today')}};
 const fail=(id,m)=>{const e=$(id);if(e){e.textContent=m;e.hidden=false}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}A[b.dataset.a](b.dataset.v,b)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(W)unlock();A[b.dataset.a](b.dataset.v,b)});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='phsel')undoable('Plan changed',()=>{D.p.phase=t.value;D.p.next=0;D.p.draft=null;D.p.block=Date.now()});
   else if(t.id.startsWith('base-')){readBase('base-',D.p.base);save()}else if(t.id.startsWith('ob-'))readBase('ob-',ob.base);else if(t.id==='file'&&t.files[0])t.files[0].text().then(take)});
 document.addEventListener('submit',async e=>{e.preventDefault();const b=$('acgo'),email=$('email').value.trim(),pw=$('pw').value;$('acerr').hidden=true;b.disabled=true;b.textContent='One moment';
