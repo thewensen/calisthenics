@@ -1,10 +1,10 @@
 /* Pure training logic. D = {p: profile, h: history, newest first}. No DOM, no storage. */
-import {S,F,X,PLAN,KEYS,REST} from './program.js';
+import {S,F,X,PLAN,KEYS,REST,ALSO} from './program.js';
 import {ITEMS,GEAR,INSTEAD,can,met,word} from './gear.js';
 const DAY=864e5;
 export const num=v=>Math.max(0,Math.min(9999,Math.round(Number(v)||0)));
 export const clone=o=>JSON.parse(JSON.stringify(o));
-export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null});
+export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0});
 
 export const kg=v=>Math.max(0,Math.min(200,Math.round((Number(v)||0)*4)/4));
 const nums=a=>(Array.isArray(a)?a:[]).slice(0,60).map(v=>v==null?null:num(v));
@@ -18,10 +18,10 @@ export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};
   for(const k in F)p.base[k]=num(d.base?.[k]);
   for(const k in p.w)if(d.w?.[k]!=null)p.w[k]=kg(d.w[k]);
   if(Array.isArray(d.gear))p.gear=Object.keys(ITEMS).filter(k=>d.gear.includes(k));
-  if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
+  if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.auto=d.auto?1:0;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
   p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[num(m.step)]&&stamp(m.at)).map(m=>({k:m.k,step:num(m.step),at:stamp(m.at)}));
   const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:(Array.isArray(r.done)?r.done:[]).filter(known).map(item)};
-    for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)])){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;for(const t of Object.keys(r.tick||{}).slice(0,60))if(/^w-[a-z-]{1,20}$/.test(t)&&r.tick[t]===true)q.tick[t]=true;p.draft=q}
+    for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)])){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;for(const t of Object.keys(r.tick||{}).slice(0,60))if((/^w-[a-z-]{1,20}$/.test(t)||t.startsWith('up-')&&S[t.slice(3)])&&r.tick[t]===true)q.tick[t]=true;p.draft=q}
   return p}
 export const tidyHist=h=>(Array.isArray(h)?h:[]).filter(s=>s&&/^[\w-]{1,40}$/.test(s.id)&&stamp(s.at)&&Object.hasOwn(PLAN,s.ph)).map(s=>({id:s.id,at:stamp(s.at),ph:s.ph,d:num(s.d)%3,min:num(s.min),items:(Array.isArray(s.items)?s.items:[]).filter(known).map(item)})).sort((a,b)=>b.at-a.at);
 
@@ -52,6 +52,7 @@ function effort(r,light){const n=r.t+(r.unit==='s'?' s':''),x=X[r.k];
   if(x?.w)return`Stop at ${n}, even if you have more.`;
   if(x)return r.t<x.cap?`Do ${n} or more, up to ${x.cap}. Stop with 1 rep left.`:`Do ${n}, no more. Stop with 1 rep left.`;
   if(F[r.k])return r.zero?`Do ${n} clean reps. Stop with 1 rep left.`:`Do ${n} or more. Stop with 1 to 2 reps left.`;
+  if(r.pv>1&&r.t>=r.pv)return`${n} is the pass mark. One clean set of it is enough.`;
   if(r.kind==='hold')return`Stay close to ${n}. Stop 2 to 3 s before form slips.`;
   return r.t===1?'Do 1 clean rep. Add another only if it stays clean.':`Stay close to ${n}. Stop with 1 clean rep left.`}
 
@@ -74,7 +75,7 @@ export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
     if(kind==='hold'&&b>=3)r.t=Math.min(secs(b),pv||99);
     if(!own){const l=lastFor(D,k,i);
       if(l&&kind!=='bal'){const m=Math.min(...l.sets);if(m>=l.t&&l.sets.length>=l.n&&!light)r.t=Math.max(r.t,m+1);else if(kind==='reps')r.t=Math.max(r.t,Math.min(m,l.t))}
-      if(pv>1&&kind!=='bal')r.t=Math.max(t,Math.min(r.t,pv-1))}
+      if(pv>1&&kind!=='bal')r.t=Math.max(t,Math.min(r.t,pv))}
     if(own)r.sets=Math.min(3,sets);
     if(k==='hspu'&&i>=7&&!owned(D,'handstand'))r.warn='This step needs a 30 s freestanding handstand. Finish the handstand ladder first.'}
   if(light&&r.kind!=='bal')r.sets=Math.ceil(r.sets/2);
@@ -99,10 +100,32 @@ const pack=(D,k,l,now)=>{const r=rx(D,k,now);return{k,step:r.step,unit:r.unit,t:
 /* Move up one step. Sets already logged on the old step are kept with the session. */
 export function moveUp(D,k,now=Date.now()){const o=idx(D,k),d=D.p.draft,l=d?.log[k];if(o>=S[k].st.length)return;
   if(l?.some(v=>v!=null)){(d.done=d.done||[]).push(pack(D,k,l,now));delete d.log[k]}
-  D.p.steps[k]=o+1;D.p.ms.unshift({k,step:o,at:now})}
-export function moveDown(D,k){const o=idx(D,k);if(!o)return;D.p.steps[k]=o-1;const m=D.p.ms.findIndex(x=>x.k===k&&x.step===o-1);if(m>=0)D.p.ms.splice(m,1);if(D.p.draft)delete D.p.draft.log[k]}
+  if(d)delete d.tick['up-'+k];D.p.steps[k]=o+1;D.p.ms.unshift({k,step:o,at:now})}
+export function moveDown(D,k){const o=idx(D,k);if(!o)return;D.p.steps[k]=o-1;const m=D.p.ms.findIndex(x=>x.k===k&&x.step===o-1);if(m>=0)D.p.ms.splice(m,1);if(D.p.draft){delete D.p.draft.log[k];delete D.p.draft.tick['up-'+k]}}
 
-/* Close the session. Returns {rec, prs} or null when nothing was logged. */
+/* The same exercise can be a step in several ladders, so one good set can pass it in all of them. */
+const AS={pull:'Strict pull-up',push:'Strict push-up'};
+const same=(D,k,step)=>S[k]?S[k].st[step][0]:num(D.p.base[k])<1?'':AS[k]||'';
+const top=(D,k)=>Math.max(num(D.p.base[k]),...KEYS.flatMap(s=>S[s].st.map((x,i)=>x[0]===AS[k]?num(D.p.best[s+':'+i]):0)));
+/* Does a best of v pass this step? 'yes', 'no', or 'ask' when the numbers can't tell. */
+export function verdict(D,k,step,v){const pv=S[k].st[step][2],also=ALSO[k]?.[step];if(pv&&num(v)<pv)return'no';
+  if(!pv&&!also)return'ask';return(also||[]).every(([x,n])=>n?top(D,x)>=n:idx(D,x)>0)?'yes':'ask'}
+/* Where the open session stands on passing k: 'yes' moves it up when the session is closed. */
+export function passing(D,k){const d=D.p.draft,l=(d?.log[k]||[]).filter(v=>v!=null);if(!S[k]||!l.length||owned(D,k)||rx(D,k).step!==idx(D,k))return'no';
+  return d.tick['up-'+k]?'yes':verdict(D,k,idx(D,k),Math.max(...l))}
+/* Move up every skill whose current step these logged sets pass. Returns [{k, step}], the steps passed. */
+function promote(D,items,said,now){const at=Object.fromEntries(KEYS.map(k=>[k,idx(D,k)])),won=[];
+  for(const k of KEYS){const i=at[k];if(i>=S[k].st.length)continue;
+    if(items.some(x=>{if(!x.sets.length||X[x.k])return false;const v=Math.max(...x.sets);
+      if(x.k===k)return x.step===i&&(said(k)||verdict(D,k,i,v)==='yes');
+      return S[k].st[i][2]>0&&same(D,x.k,x.step)===S[k].st[i][0]&&verdict(D,k,i,v)==='yes'}))won.push({k,step:i})}
+  for(const w of won)moveUp(D,w.k,now);return won}
+/* Once per profile: count passes logged before the app moved people up by itself. Looks at the latest session of each exercise. */
+export function catchUp(D){const seen=new Set(),items=[];D.p.auto=1;
+  for(const s of D.h){for(const i of s.items)if(!seen.has(i.k))items.push(i);for(const i of s.items)seen.add(i.k)}
+  return promote(D,items,()=>false,Date.now())}
+
+/* Close the session. Returns {rec, prs, ups} or null when nothing was logged. */
 export function finish(D,now=Date.now()){const d=D.p.draft;if(!d)return null;
   const items=[...(d.done||[])];for(const k of keysOf(D,d)){const l=d.log[k];if(l?.some(v=>v!=null))items.push(pack(D,k,l,now))}
   if(!items.length)return null;const prs=[];
@@ -113,7 +136,7 @@ export function finish(D,now=Date.now()){const d=D.p.draft;if(!d)return null;
     else if(F[i.k]){const b=num(D.p.base[i.k]);if(b>0&&m>b){D.p.base[i.k]=m;prs.push({k:i.k,v:m,unit:i.unit})}}
     else if(i.unit!=='min'){const b=i.k+':'+i.step,was=D.p.best[b];if(m>i.t&&m>num(was)){D.p.best[b]=m;prs.push({k:i.k,step:i.step,v:m,unit:i.unit})}}}
   const rec={id:'s'+now.toString(36),at:now,ph:d.ph,d:d.d,min:Math.min(600,Math.round((now-d.at)/6e4)),items};
-  D.h=[rec,...D.h];D.p.next=(d.d+1)%3;D.p.draft=null;return{rec,prs}}
+  D.h=[rec,...D.h];D.p.next=(d.d+1)%3;D.p.draft=null;return{rec,prs,ups:promote(D,items,k=>d.tick['up-'+k],now)}}
 
 export const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
 export function weeks(D,n=8,now=Date.now()){const m=monday(now);return[...Array(n)].map((_,i)=>{const a=new Date(m);a.setDate(a.getDate()-7*(n-1-i));return{from:a,n:D.h.filter(s=>monday(s.at).getTime()===a.getTime()).length}})}

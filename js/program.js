@@ -84,6 +84,9 @@ row:{n:'Inverted rows',sets:3,t:8,cap:12,how:'Build from 8 to 12 reps, then rais
 ham:{n:'Hamstring slides',sets:3,t:6,cap:12,how:'Build from 6 to 12 slow reps'},
 wpull:{n:'Weighted pull-ups',sets:3,t:5,cap:5,w:true,how:'Get 5 clean reps on every set and the weight goes up 2.5 kg'},
 wdip:{n:'Weighted dips',sets:3,t:5,cap:5,w:true,how:'Get 5 clean reps on every set and the weight goes up 2.5 kg'}};
+/* Pass marks that need more than the logged number: [exercise, best needed], or [skill] for its first step passed.
+   Steps with no pass value and nothing here can only be judged by the person. */
+export const ALSO={muscleup:{2:[['pull',10]]},onearm:{1:[['pull',15]]},flag:{0:[['pull',8],['hspu']]}};
 /* Rest after a set, in seconds: one per step for skills, one for strength work (pull0 = the build-up version).
    60 to 90 light or practice, 120 to 150 moderate, 180 hard, 240 near-maximal. */
 export const REST={
