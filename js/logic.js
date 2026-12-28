@@ -76,6 +76,10 @@ export function fit(D,s=session(D)){const keys=[],cuts=[],plan=PLAN[s.ph][1][s.d
   for(const k in s.log)if(s.log[k]?.some(v=>v!=null))add(k);
   return{keys,cuts}}
 export const keysOf=(D,s)=>fit(D,s).keys;
+/* The first set of an exercise still to do, or -1. */
+export function nextSet(D,k,now=Date.now()){const l=D.p.draft.log[k]||[],n=Math.max(rx(D,k,now).sets,l.length);for(let i=0;i<n;i++)if(l[i]==null)return i;return-1}
+/* Where to go after logging a set of k: k itself while it has sets left, then the next unfinished exercise, then the support work. */
+export function nextUp(D,k,now=Date.now()){const ks=keysOf(D,D.p.draft);return ks.slice(ks.indexOf(k)).find(x=>nextSet(D,x,now)>=0)||'support'}
 export const countSets=s=>[...Object.values(s.log),...(s.done||[]).map(i=>i.sets)].flat().filter(v=>v!=null).length;
 const pack=(D,k,l,now)=>{const r=rx(D,k,now);return{k,step:r.step,unit:r.unit,t:r.t,n:r.sets,sets:l.filter(v=>v!=null),...(r.w!=null?{w:r.w}:{})}};
 

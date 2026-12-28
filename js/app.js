@@ -134,9 +134,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&W)wake(tr
 const beep=(n=1)=>{if(!prefs.sound)return;try{for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.22;o.frequency.value=i===n-1&&n>1?1040:780;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17)}navigator.vibrate?.(n>1?[90,60,90]:60)}catch{}};
 const pages=()=>['warm',...L.keysOf(D,D.p.draft),'support'];
 const logOf=k=>D.p.draft.log[k]||[];
-const nextSet=(k,r)=>{const l=logOf(k);for(let i=0;i<Math.max(r.sets,l.length);i++)if(l[i]==null)return i;return-1};
 function enter(){if(!D.p.draft){D.p.draft={ph:D.p.phase,d:D.p.next,at:Date.now(),log:{},tick:{},done:[]};save()}
-  const d=D.p.draft,ks=L.keysOf(D,d);let p=0;if(d.tick.warm||L.countSets(d)){p=ks.findIndex(k=>nextSet(k,L.rx(D,k))>=0)+1||ks.length+1}
+  const d=D.p.draft,ks=L.keysOf(D,d);let p=0;if(d.tick.warm||L.countSets(d)){p=ks.findIndex(k=>L.nextSet(D,k)>=0)+1||ks.length+1}
   W={p,sel:null,val:null,t:null,asked:new Set(),end:null};wake(true)}
 const R=2*Math.PI*132;
 const ring=(cls,f)=>`<svg class="r" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="132"/><circle id="arc" class="${cls}" cx="150" cy="150" r="132" stroke-dasharray="${R}" stroke-dashoffset="${R*(1-f)}"${f<=0?' style="opacity:0"':''}/></svg>`;
@@ -147,7 +146,7 @@ function play(){const el=$('play');if(!W){el.hidden=true;return}el.hidden=false;
   if(p==='warm'||p==='support'){const d=D.p.draft,ks=p==='warm'?[]:L.keysOf(D,d).filter(k=>S[k]),wu=p==='warm'&&warmup(D),tick=(id,t,s,n)=>`<button class="tick" role="checkbox" aria-checked="${!!d.tick[id]}" data-a="tick" data-v="${id}" id="t-${id}"><i>${ico('ok')}</i><span><b>${t}</b>${n?` · <span class="dose sm">${n}</span>`:''}<br><span class="soft">${s}</span></span></button>`;
     const n=L.countSets(d);
     el.innerHTML=`<div>${top}<header><h1 tabindex="-1">${p==='warm'?'Warm up':'Support work'}</h1><p class="soft">${p==='warm'?`About ${wu.min} minutes, matched to today’s exercises. Nothing here should feel hard.`:'Finish with these if you have the energy.'}</p>${p==='warm'?kitRow(L.keysOf(D,d)):''}</header><div class="list">${p==='warm'?wu.items.map(x=>`<div class="wu">${tick('w-'+x.id,x.n,x.how+forUse(x),x.dose)}${watchBtn(x)}</div>`).join(''):ks.map(k=>tick('sup-'+k,S[k].n,S[k].sup+(EXTRA[k]||[]).filter(n=>!met(D.p.gear,n)).map(n=>` You don’t have the equipment (${ITEMS[n.of[0]][0].toLowerCase()}), so skip this one.`).join(''))).join('')}</div><div class="two">${p==='warm'?btn('warmed','I’m warm, let’s go','pri','','style="grid-column:1/-1"'):back+btn('finish','Finish','pri','',n?'':'disabled')}</div></div>`;return}
-  const k=p,r=L.rx(D,k),l=logOf(k),ns=nextSet(k,r),cur=W.sel??ns,n=Math.max(r.sets,l.length),done=l.filter(v=>v!=null).length,t=W.t,ed=W.sel!=null&&l[W.sel]!=null;
+  const k=p,r=L.rx(D,k),l=logOf(k),ns=L.nextSet(D,k),cur=W.sel??ns,n=Math.max(r.sets,l.length),done=l.filter(v=>v!=null).length,t=W.t,ed=W.sel!=null&&l[W.sel]!=null;
   const v=W.val??(ed?l[W.sel]:r.t);let mid,foot;
   if(t){mid=`<div class="ring">${ring('f t',t.m==='hold'?0:1)}<div class="in"><span class="big" id="tv" role="timer"></span><span class="soft" id="tl"></span></div></div>`;
     foot=t.m==='rest'?btn('plus','+30 s')+btn('skip','Skip rest','inv'):btn('stop','Stop','pri','','style="grid-column:1/-1"')}
@@ -160,12 +159,16 @@ function play(){const el=$('play');if(!W){el.hidden=true;return}el.hidden=false;
   <div class="sec"><div class="two">${foot}</div>${t?'':`<div class="bar">${W.p?'<button class="link soft" data-a="pg" data-v="-1" id="pgb">Previous</button>':''}${cur>=0?'<button class="link soft" data-a="pg" data-v="1" id="pgn">Skip exercise</button>':''}</div>`}</div></div>`;tickT()}
 function tickT(){const t=W?.t;if(!t||!$('tv'))return;const e=(Date.now()-t.t0)/1000,arc=f=>{$('arc').style.strokeDashoffset=R*(1-Math.max(0,Math.min(1,f)));$('arc').style.opacity=f>0?1:0};
   if(t.m==='hold'){const s=Math.floor(e-3);if(s<0){$('tv').textContent=Math.ceil(3-e);$('tl').textContent='Get into position';arc(0)}else{if(!t.a){t.a=1;beep()}$('tv').textContent=s;$('tl').textContent=s>=t.goal?'Target reached':`Hold for ${t.goal} s`;arc((e-3)/t.goal);if(s>=t.goal&&t.a===1){t.a=2;beep(2)}}return}
-  const left=Math.ceil(t.len-e);if(left<=0){W.t=null;beep(3);if(t.m==='prac')log(t.k,t.i,Math.round(t.len/60),false);play();return}
+  const left=Math.ceil(t.len-e);if(left<=0){W.t=null;beep(3);if(t.m==='prac')log(t.k,t.i,Math.round(t.len/60));else play();return}
   $('tv').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('tl').textContent=t.m==='rest'?(t.next||'Rest'):'Balance practice';arc((t.len-e)/t.len)}
 setInterval(tickT,200);
-function log(k,i,v,rest=true){const r=L.rx(D,k),l=logOf(k).slice();while(l.length<i)l.push(null);const was=l[i];l[i]=num(v);D.p.draft.log[k]=l;W.sel=W.val=null;save();
-  const ns=nextSet(k,r);if(rest&&was==null&&r.kind!=='bal'&&ns>=0)W.t={m:'rest',t0:Date.now(),len:r.rest||prefs.rest,next:`Rest, then set ${ns+1}`};
+/* Save a set, start the rest, and move on by itself once the exercise has no sets left. */
+function log(k,i,v){const r=L.rx(D,k),l=logOf(k).slice();while(l.length<i)l.push(null);const was=l[i];l[i]=num(v);D.p.draft.log[k]=l;W.sel=W.val=null;save();
+  const to=was==null?L.nextUp(D,k):k,moved=to!==k;
+  if(was==null&&to!=='support'&&(moved||r.kind!=='bal'))W.t={m:'rest',t0:Date.now(),len:r.rest||prefs.rest,next:`Rest, then set ${L.nextSet(D,to)+1}`};
+  if(moved)turn(pages().indexOf(to));else play();
   if(r.pv>0&&v>=r.pv&&!W.asked.has(k)){W.asked.add(k);show('pass',k)}}
+const turn=p=>{W.p=p;W.sel=W.val=null;play();$('play').scrollTop=0;$('play').querySelector('h1')?.focus({preventScroll:true})};
 function summary(){const{rec,prs}=W.end,sets=rec.items.reduce((n,i)=>n+i.sets.length,0),star=lead1(rec.ph,rec.d,rec.items.map(i=>i.k)),late=!rec.min?'<1':rec.min;
   return`<div style="grid-template-rows:auto 1fr auto"><section class="hero" style="margin-top:8px"><h1 class="big" tabindex="-1" style="font-size:clamp(40px,12vw,56px)">Session ${AB[rec.d]} done</h1><div class="art">${figGoal(star)}</div></section><div class="sec" style="align-content:start"><div class="stats"><div><b>${sets}</b><span class="soft sm">set${sets===1?'':'s'}</span></div><div><b>${late}</b><span class="soft sm">minutes</span></div><div><b>${L.streak(D)}</b><span class="soft sm">week streak</span></div></div>${prs.length?`<h2>New bests</h2><div class="list">${prs.map(x=>`<div class="row"><b>${moveOf(x.k,x.step)}</b><span class="dose">${word(x.v,x.unit)}</span></div>`).join('')}</div>`:''}<p class="soft">Next up is Session ${AB[D.p.next]}. Rest a day first.</p></div>${btn('close','Done','pri')}</div>`}
 
@@ -210,7 +213,7 @@ go(){nav('workout')},day(v){D.p.next=+v;save();draw()},info(v){show('info',v)},h
 phase(v){undoable('Plan changed',()=>{D.p.phase=v;D.p.next=0;D.p.block=Date.now()})},
 filt(v){filt=v;draw()},skill(v){hide();nav('skill/'+v)},back(){nav('skills')},step(v){const i=L.idx(D,route()[1]),on=open===null?i===+v:open===+v;open=on?-1:+v;draw()},
 best(v){show('best',v)},savebest(v){const i=L.idx(D,v),b=num($('bestv').value),x=S[v].st[i];D.p.best[v+':'+i]=b;save();hide();draw();if(b>=x[2])show('pass',v);else toast('Best saved. Your sets are updated.')},
-up(v){hide();const o=L.idx(D,v);if(W){W.sel=W.val=W.t=null}undoable(o+1>=S[v].st.length?`${S[v].n}: you own it`:`Step ${o+2}: ${S[v].st[o+1][0]}`,()=>L.moveUp(D,v));open=null;draw()},
+up(v){hide();const o=L.idx(D,v);if(W&&pages()[W.p]===v){W.sel=W.val=W.t=null}undoable(o+1>=S[v].st.length?`${S[v].n}: you own it`:`Step ${o+2}: ${S[v].st[o+1][0]}`,()=>L.moveUp(D,v));open=null;draw()},
 down(v){undoable('Moved back one step',()=>L.moveDown(D,v));open=null;draw()},
 more(){shown+=30;draw()},map(v){mapOf=v;draw()},muscle(v){muscle=muscle===v?null:v;draw()},mapall(){mapAll=!mapAll;draw()},log(v){show('log',v)},dellog(v){hide();undoable('Session deleted',()=>{D.h=D.h.filter(s=>s.id!==v)},v)},
 nud(v,b){const i=$(v);i.value=Math.max(0,Math.min(300,num(i.value)+ +b.dataset.d));i.dispatchEvent(new Event('change',{bubbles:true}))},
@@ -231,17 +234,17 @@ async signout(v,b){b.disabled=true;try{await signOut();go('today');draw(true)}ca
 delacc(){show('delacc')},async reallydel(v,b){b.disabled=true;try{await deleteAccount();hide();go('today');draw(true);toast('Account deleted')}catch(x){b.disabled=false;toast(message(x));hide()}},
 /* workout */
 pause(){show('pause')},later(){hide();go('today')},discard(){hide();undoable('Session discarded',wipe);go('today')},
-warmed(){D.p.draft.tick.warm=true;save();A.pg('1')},pg(v){W.p=Math.max(0,Math.min(pages().length-1,W.p+ +v));W.sel=W.val=W.t=null;play();$('play').scrollTop=0;$('play').querySelector('h1')?.focus({preventScroll:true})},
+warmed(){D.p.draft.tick.warm=true;save();A.pg('1')},pg(v){W.t=null;turn(Math.max(0,Math.min(pages().length-1,W.p+ +v)))},
 tick(v){const t=D.p.draft.tick;t[v]=!t[v];save();play();$('t-'+v)?.focus()},
-sel(v){const k=pages()[W.p];W.t=null;W.sel=+v;W.val=null;if(logOf(k)[+v]==null&&+v===nextSet(k,L.rx(D,k)))W.sel=null;play()},
+sel(v){const k=pages()[W.p];W.t=null;W.sel=+v;W.val=null;if(logOf(k)[+v]==null&&+v===L.nextSet(D,k))W.sel=null;play()},
 adj(v){const k=pages()[W.p],l=logOf(k);W.val=Math.max(0,(W.val??l[W.sel]??L.rx(D,k).t)+ +v);play();$(v>0?'adj-up':'adj-dn')?.focus()},
 kg(v){const k=pages()[W.p];D.p.w[k]=L.kg(D.p.w[k]+ +v);save();play();$(v>0?'kg-up':'kg-dn')?.focus()},
-logset(){const k=pages()[W.p],r=L.rx(D,k),i=W.sel??nextSet(k,r);log(k,i,W.val??logOf(k)[i]??r.t);play()},
+logset(){const k=pages()[W.p],r=L.rx(D,k),i=W.sel??L.nextSet(D,k);log(k,i,W.val??logOf(k)[i]??r.t)},
 clr(){const l=D.p.draft.log[pages()[W.p]];l[W.sel]=null;while(l.length&&l.at(-1)==null)l.pop();W.sel=W.val=null;save();play()},
 addset(){W.sel=logOf(pages()[W.p]).length;play()},
-hold(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'hold',k,i:W.sel??nextSet(k,r),t0:Date.now(),goal:W.val??r.t};play()},
-prac(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'prac',k,i:W.sel??nextSet(k,r),t0:Date.now(),len:60*Math.max(1,W.val??r.t)};play()},
-stop(){const t=W.t,e=(Date.now()-t.t0)/1000;W.t=null;if(t.m==='hold'&&e>=4)log(t.k,t.i,Math.floor(e-3));else if(t.m==='prac'&&e>=30)log(t.k,t.i,Math.max(1,Math.round(e/60)));play()},
+hold(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'hold',k,i:W.sel??L.nextSet(D,k),t0:Date.now(),goal:W.val??r.t};play()},
+prac(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'prac',k,i:W.sel??L.nextSet(D,k),t0:Date.now(),len:60*Math.max(1,W.val??r.t)};play()},
+stop(){const t=W.t,e=(Date.now()-t.t0)/1000;W.t=null;if(t.m==='hold'&&e>=4)log(t.k,t.i,Math.floor(e-3));else if(t.m==='prac'&&e>=30)log(t.k,t.i,Math.max(1,Math.round(e/60)));else play()},
 skip(){W.t=null;play()},plus(){W.t.len+=30;play()},
 finish(){hide();const r=L.finish(D);if(!r)return;save(r.rec.id);W.t=null;W.end=r;play();$('play').scrollTop=0},close(){go('today')}};
 const fail=(id,m)=>{const e=$(id);if(e){e.textContent=m;e.hidden=false}};

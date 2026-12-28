@@ -46,3 +46,8 @@ test('every session gets a warm-up for its own exercises that needs no missing e
 test('warm-ups differ by session, and easy sets follow the step',()=>{const D=fresh(),ids=d=>warmup(D,{ph:'1',d,log:{}}).items.map(x=>x.id);assert.ok(ids(0).includes('scap')&&!ids(0).includes('ankle'));assert.ok(ids(1).includes('ankle'));
   const easy=()=>warmup(D,{ph:'3a',d:0,log:{}}).items.find(x=>x.id==='easy-frontlever').n;assert.equal(easy(),'Foot-assisted pull-ups');D.p.steps.frontlever=3;assert.equal(easy(),'Tuck front lever')});
 test('ticked warm-up drills are kept with the draft, and junk is not',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{},tick:{'w-wrist':true,'w-<x>':true,zzz:true},done:[]};assert.deepEqual(L.tidy(D.p).draft.tick,{'w-wrist':true})});
+test('a finished exercise leads to the next one with sets left, or to the support work',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{},tick:{},done:[]};const ks=L.keysOf(D,D.p.draft),full=k=>Array(L.rx(D,k,N).sets).fill(5);assert.ok(ks.length>=3);
+  assert.equal(L.nextSet(D,ks[0],N),0);D.p.draft.log[ks[0]]=[5,null,5];assert.equal(L.nextSet(D,ks[0],N),1);assert.equal(L.nextUp(D,ks[0],N),ks[0]);
+  D.p.draft.log[ks[0]]=full(ks[0]);assert.equal(L.nextSet(D,ks[0],N),-1);assert.equal(L.nextUp(D,ks[0],N),ks[1]);
+  D.p.draft.log[ks[1]]=full(ks[1]);assert.equal(L.nextUp(D,ks[0],N),ks[2]);
+  D.p.draft.log[ks.at(-1)]=full(ks.at(-1));assert.equal(L.nextUp(D,ks.at(-1),N),'support')});
