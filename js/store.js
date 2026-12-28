@@ -13,7 +13,7 @@ const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{state.problem=true}};
 const cache=()=>{put(key(),{set:D.set,p:D.p,h:D.h,q})};
 function load(k){const o=get(k);D.p=tidy(o?.p);D.p.u=Number(o?.p?.u)||0;D.h=tidyHist(o?.h);D.set=!!o?.set;q={p:!!o?.q?.p,s:Array.isArray(o?.q?.s)?o.q.s:[]};state.saved=!q.p&&!q.s.length}
-export const prefs=Object.assign({theme:'auto',sound:true,rest:150},get('cali:prefs'));
+export const prefs=Object.assign({theme:'auto',sound:true},get('cali:prefs'));
 export const savePrefs=()=>put('cali:prefs',prefs);
 
 /* ids: workouts added, changed or removed by this change */

@@ -78,12 +78,27 @@ planche:{n:'Planche',ph:3,sup:'Leaning push-ups, hands by the hips, 3 × 6 to 8.
 ['Straddle planche','5 s',5,'s','hold',6,3,'6 × 3 s'],
 ['Full planche','5 s, legs together',5,'s','hold',6,3,'6 × 3 s']]}};
 export const F={pull:{n:'Pull-ups',goal:8,zero:[4,3,'Rows 3 × 8 first, then negatives of 5 s']},dip:{n:'Parallel bar dips',goal:15,zero:[3,5,'Slow negatives']},push:{n:'Push-ups',goal:20,zero:[3,8,'Hands raised on a bench or step']}};
-/* Strength work inside the same three days. t to cap = rep range, w = added weight is tracked, rest in seconds */
+/* Strength work inside the same three days. t to cap = rep range, w = added weight is tracked */
 export const X={
-row:{n:'Inverted rows',sets:3,t:8,cap:12,rest:90,how:'Build from 8 to 12 reps, then raise your feet and start again at 8'},
-ham:{n:'Hamstring slides',sets:3,t:6,cap:12,rest:90,how:'Build from 6 to 12 slow reps'},
+row:{n:'Inverted rows',sets:3,t:8,cap:12,how:'Build from 8 to 12 reps, then raise your feet and start again at 8'},
+ham:{n:'Hamstring slides',sets:3,t:6,cap:12,how:'Build from 6 to 12 slow reps'},
 wpull:{n:'Weighted pull-ups',sets:3,t:5,cap:5,w:true,how:'Get 5 clean reps on every set and the weight goes up 2.5 kg'},
 wdip:{n:'Weighted dips',sets:3,t:5,cap:5,w:true,how:'Get 5 clean reps on every set and the weight goes up 2.5 kg'}};
+/* Rest after a set, in seconds: one per step for skills, one for strength work (pull0 = the build-up version).
+   60 to 90 light or practice, 120 to 150 moderate, 180 hard, 240 near-maximal. */
+export const REST={
+pistol:[90,120,120,120,150,180],
+lsit:[90,90,120,120,120,120,150],
+handstand:[60,120,120,60,90,90,90],
+muscleup:[150,150,180,120,180,240],
+backlever:[150,90,120,180,180,240],
+flag:[150,120,150,180,180,240],
+hspu:[120,120,150,150,180,180,180,240,240],
+frontlever:[150,120,180,180,180,240],
+onearm:[150,180,180,180,240],
+planche:[120,120,90,150,180,180,240],
+pull:[150],pull0:[120],dip:[150],dip0:[120],push:[120],push0:[90],
+row:[120],ham:[90],wpull:[180],wdip:[180]};
 export const PLAN={
 '1':['Phase 1',[['handstand','pull','dip','row','lsit'],['handstand','pistol','push','row','lsit'],['handstand','pull','dip','pistol','ham','lsit']]],
 '2a':['Phase 2a: muscle-up',[['handstand','muscleup','hspu','wpull'],['handstand','pistol','wdip','ham','lsit'],['handstand','muscleup','hspu','wpull']]],

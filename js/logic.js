@@ -1,5 +1,5 @@
 /* Pure training logic. D = {p: profile, h: history, newest first}. No DOM, no storage. */
-import {S,F,X,PLAN,KEYS} from './program.js';
+import {S,F,X,PLAN,KEYS,REST} from './program.js';
 import {ITEMS,GEAR,INSTEAD,can,met,word} from './gear.js';
 const DAY=864e5;
 export const num=v=>Math.max(0,Math.min(9999,Math.round(Number(v)||0)));
@@ -48,7 +48,7 @@ const lastFor=(D,k,step)=>{for(const s of D.h)for(const i of s.items)if(i.k===k&
 export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
   if(X[k]){const x=X[k],l=lastFor(D,k,0);let t=x.t;
     if(!x.w&&l){const m=Math.min(...l.sets);t=m>=x.cap?x.t:m>=l.t&&l.sets.length>=l.n&&!light?Math.min(x.cap,m+1):Math.max(x.t,Math.min(m,l.t))}
-    r={k,step:0,unit:'reps',kind:'reps',pv:0,sets:x.sets,t,how:x.how,name:x.w?`Strength · ${D.p.w[k]} kg added`:`Strength · ${x.t} to ${x.cap} reps`,goal:'Leave 1 rep in reserve on each set.',side:'',warn:'',w:x.w?D.p.w[k]:undefined,rest:x.rest};
+    r={k,step:0,unit:'reps',kind:'reps',pv:0,sets:x.sets,t,how:x.how,name:x.w?`Strength · ${D.p.w[k]} kg added`:`Strength · ${x.t} to ${x.cap} reps`,goal:'Leave 1 rep in reserve on each set.',side:'',warn:'',w:x.w?D.p.w[k]:undefined};
     if(!x.w&&l&&Math.min(...l.sets)>=x.cap)r.warn=k==='row'?'You reached 12. Raise your feet to make it harder.':'You reached 12. Slow each lower to 4 seconds.';
   }else if(F[k]){const f=F[k],b=num(D.p.base[k]);
     r=b<1?{sets:f.zero[0],t:f.zero[1],how:f.zero[2],name:'Strength · Build-up'}:{sets:k==='pull'?4:3,t:Math.max(1,Math.round(b*.65)),how:'Stop 1 to 2 reps before failure',name:'Strength · Full range'};
@@ -67,6 +67,7 @@ export function rx(D,k,now=Date.now()){const light=week(D,now)===4;let r;
     if(own)r.sets=Math.min(3,sets);
     if(k==='hspu'&&i>=7&&!owned(D,'handstand'))r.warn='This step needs a 30 s freestanding handstand. Finish the handstand ladder first.'}
   if(light&&r.kind!=='bal')r.sets=Math.ceil(r.sets/2);
+  r.rest=REST[gkey(D,k)][r.step];
   return r}
 export const session=D=>D.p.draft||{ph:D.p.phase,d:D.p.next,log:{},tick:{},done:[]};
 /* The session's exercises, fitted to the person's equipment. cuts = [{k, to, need}] says what changed. */

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
+import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,REST,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
 import {warmup} from '../js/warmup.js';
 import {M,WORKS,works,recent,upcoming,shade,bodyMap} from '../js/muscles.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
@@ -51,3 +51,7 @@ test('a finished exercise leads to the next one with sets left, or to the suppor
   D.p.draft.log[ks[0]]=full(ks[0]);assert.equal(L.nextSet(D,ks[0],N),-1);assert.equal(L.nextUp(D,ks[0],N),ks[1]);
   D.p.draft.log[ks[1]]=full(ks[1]);assert.equal(L.nextUp(D,ks[0],N),ks[2]);
   D.p.draft.log[ks.at(-1)]=full(ks.at(-1));assert.equal(L.nextUp(D,ks.at(-1),N),'support')});
+test('every exercise sets its own rest, longer for harder steps',()=>{for(const k in S)assert.equal(REST[k].length,S[k].st.length,k);
+  for(const k of[...Object.keys(F),...Object.keys(F).map(k=>k+'0'),...Object.keys(X)])assert.equal(REST[k].length,1,k);
+  for(const v of Object.values(REST).flat())assert.ok(v>=60&&v<=240);
+  const D=fresh();assert.equal(L.rx(D,'handstand',N).rest,60);assert.equal(L.rx(D,'pull',N).rest,120);D.p.base.pull=5;assert.equal(L.rx(D,'pull',N).rest,150);D.p.steps.planche=6;assert.equal(L.rx(D,'planche',N).rest,240)});
