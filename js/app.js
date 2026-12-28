@@ -1,6 +1,7 @@
 import {ITEMS,EXTRA,met} from './gear.js';
 import {S,F,X,PLAN,HOW,AB,KEYS,nameOf,moveOf} from './program.js';
 import * as L from './logic.js';
+import {CREATORS,PLACES,videos} from './creators.js';
 import {warmup} from './warmup.js';
 import {drawing,middle} from './figures.js';
 import {M,recent,upcoming,shade,bodyMap} from './muscles.js';
@@ -28,8 +29,10 @@ const nav=h=>{location.hash='#/'+h};
 addEventListener('hashchange',()=>{if(incoming())return;open=null;draw(true)});
 
 /* ---------- Today ---------- */
+const ext=(l,cls)=>`<a class="${cls}" href="${esc(l.url)}" target="_blank" rel="noopener">${l.t}</a>`;
+const watchRow=q=>{const v=videos(D.p,q);return`<div class="vids">${ext(v.first,'btn sml inv')}${v.all?ext(v.all,'link'):''}</div>`};
 const cues=(k,i)=>{const key=F[k]&&num(D.p.base[k])<1?k+'0':k,x=HOW[key][S[k]?i:0],c=x[0].split('|'),bad=c.pop();
-  return`<ol class="cue">${c.map(t=>`<li>${t}</li>`).join('')}</ol><p><b>Avoid:</b> ${bad}</p><a class="btn sml" href="https://www.youtube.com/results?search_query=${encodeURIComponent(x[1])}" target="_blank" rel="noopener">Watch on YouTube</a>`};
+  return`<ol class="cue">${c.map(t=>`<li>${t}</li>`).join('')}</ol><p><b>Avoid:</b> ${bad}</p>${watchRow(x[1])}`};
 const kit=(k,i)=>{const n=L.needs(D,k,i);return`<p><b>You need:</b> ${n.length?n.map(x=>x.t+(x.home?`. <span class="soft">At home: ${x.home[0].toLowerCase()+x.home.slice(1)}</span>`:'')).join('. '):'no equipment'}.</p>`};
 const lead=(x,i)=>{const t=x.t.split('. ')[0];return i?t[0].toLowerCase()+t.slice(1):t};
 const kitLine=(k,i)=>L.needs(D,k,i).map(lead).join(', ')||'No equipment';
@@ -38,7 +41,7 @@ const sessionKit=ks=>{const m=new Map();for(const k of ks){const i=L.rx(D,k).ste
 const kitRow=ks=>{const l=sessionKit(ks);return`<button class="card row" data-a="kit" id="kit"><span><b>What you’ll need</b><br><span class="soft sm">${l.length?l.map(lead).join(', '):'No equipment'}</span></span>${ico('go')}</button>`};
 /* The warm-up, fitted to the session's exercises. */
 const forUse=x=>x.use.length?`<br><span class="sm">For ${[...new Set(x.use)].join(', ')}</span>`:'';
-const watchBtn=x=>`<a class="link" href="https://www.youtube.com/results?search_query=${encodeURIComponent(x.q)}" target="_blank" rel="noopener" aria-label="Watch ${x.n} on YouTube">Watch</a>`;
+const watchBtn=x=>`<a class="link" href="${esc(videos(D.p,x.q).first.url)}" target="_blank" rel="noopener" aria-label="${videos(D.p,x.q).first.t}: ${x.n}">Watch</a>`;
 const warmRow=()=>{const w=warmup(D);return`<button class="card row" data-a="warmup" id="warmup"><span><b>Warm-up · about ${w.min} min</b><br><span class="soft sm">${w.items.length} drills matched to this session</span></span>${ico('go')}</button>`};
 const cutNote=c=>c.length?`<div class="note"><b>Changed to fit your equipment</b>${c.map(x=>`<span>${x.to?`${nameOf(x.to)} in place of ${nameOf(x.k).toLowerCase()}.`:`${nameOf(x.k)} is left out. It needs: ${x.need[0].toLowerCase()+x.need.slice(1)}.`}</span>`).join('')}</div>`:'';
 const gearList=on=>`<div class="list">${Object.entries(ITEMS).map(([id,[n,d]])=>`<button class="tick" role="checkbox" aria-checked="${on.includes(id)}" data-a="own" data-v="${id}" id="own-${id}"><i>${ico('ok')}</i><span><b>${n}</b><br><span class="soft">${d}</span></span></button>`).join('')}</div>`;
@@ -104,6 +107,7 @@ function you(){return`<div class="app in-v"><header><h1 tabindex="-1">You</h1></
   <section class="sec"><h2>Your plan</h2><p class="soft">${D.p.phase===L.suggest(D)?'This plan fits your current level.':`Suggested for your level: ${PLAN[L.suggest(D)][0]}.`}</p><select class="inp" id="phsel" aria-label="Your plan">${Object.entries(PLAN).map(([p,v])=>`<option value="${p}"${p===D.p.phase?' selected':''}>${v[0]}</option>`).join('')}</select></section>
   <section class="sec"><h2>Foundations</h2><p class="soft">Your best strict set. Phase 2 opens when you meet every target.</p><div class="list">${Object.keys(F).map(k=>stepper('base-'+k,F[k].n,num(D.p.base[k]),'Target '+F[k].goal)).join('')}</div></section>
   <section class="sec"><h2>Equipment</h2><div class="list"><button class="row" data-a="gear" id="mygear"><span><b>What I have</b><br><span class="soft sm">${D.p.gear?D.p.gear.map(k=>ITEMS[k][0]).join(', ')||'No equipment':'Not set, so nothing is left out'}</span></span>${ico('go')}</button></div></section>
+  <section class="sec"><h2>How-to videos</h2><p class="soft">Pick who to look for first. “Search everyone” stays next to it.</p><div class="list" role="radiogroup" aria-label="Favorite creator">${[['','No favorite','Search all of YouTube'],...Object.entries(CREATORS).map(([id,c])=>[id,c.n,c.d])].map(([id,n,d])=>`<button class="tick" role="radio" aria-checked="${(D.p.fav||'')===id}" data-a="fav" data-v="${id}" id="fav-${id}"><i>${ico('ok')}</i><span><b>${n}</b><br><span class="soft sm">${d}</span></span></button>`).join('')}</div>${D.p.fav?pick('favon',Object.entries(PLACES),D.p.favOn,'Where to look')+(D.p.favOn==='ig'?'<p class="soft sm">Opens a Google search of their Instagram posts.</p>':''):''}</section>
   <section class="sec"><h2>Appearance</h2>${pick('theme',[['auto','Match phone'],['light','Light'],['dark','Dark']],prefs.theme,'Appearance')}</section>
   <section class="sec"><h2>Timer sounds</h2>${pick('sound',[[true,'On'],[false,'Off']],prefs.sound,'Timer sounds')}</section>
   <section class="sec"><h2>Training data</h2><div class="list"><button class="row" data-a="retest" id="retest"><b>Retake the level test</b>${ico('go')}</button><button class="row" data-a="block" id="block"><span><b>Restart the 4-week block</b><br><span class="soft sm">You’re in week ${L.week(D)}</span></span>${ico('go')}</button><button class="row" data-a="export" id="export"><b>Download a backup</b>${ico('go')}</button><button class="row" data-a="import" id="import"><b>Bring in a backup or transfer code</b>${ico('go')}</button></div></section>
@@ -219,6 +223,7 @@ up(v){hide();const o=L.idx(D,v);if(W&&pages()[W.p]===v){W.sel=W.val=W.t=null}und
 down(v){undoable('Moved back one step',()=>L.moveDown(D,v));open=null;draw()},
 more(){shown+=30;draw()},map(v){mapOf=v;draw()},muscle(v){muscle=muscle===v?null:v;draw()},mapall(){mapAll=!mapAll;draw()},log(v){show('log',v)},dellog(v){hide();undoable('Session deleted',()=>{D.h=D.h.filter(s=>s.id!==v)},v)},
 nud(v,b){const i=$(v);i.value=Math.max(0,Math.min(300,num(i.value)+ +b.dataset.d));i.dispatchEvent(new Event('change',{bubbles:true}))},
+fav(v){D.p.fav=v||null;save();draw()},favon(v){D.p.favOn=v;save();draw()},
 theme(v){prefs.theme=v;savePrefs();theme();draw()},sound(v){prefs.sound=v==='true';savePrefs();draw();unlock();beep(2)},
 retest(){ob={i:0,steps:clone(D.p.steps),base:clone(D.p.base),gear:[...D.p.gear||[]],again:true};draw(true)},block(){undoable('Back to week 1',()=>{D.p.block=Date.now()})},
 export(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L.pull(D))],{type:'application/json'}));const d=new Date();a.download=`calisthenics-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)},

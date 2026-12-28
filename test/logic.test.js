@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,REST,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
+import {videos} from '../js/creators.js';
 import {warmup} from '../js/warmup.js';
 import {M,WORKS,works,recent,upcoming,shade,bodyMap} from '../js/muscles.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
@@ -77,3 +78,16 @@ test('pull-ups pass the strict pull-up step of every ladder, but the build-up ve
 test('training an easier step than the current one passes nothing',()=>{const D=fresh();D.p.steps.planche=5;D.p.best['planche:5']=1;assert.deepEqual(train(D,{planche:[30]}).ups,[]);assert.equal(L.idx(D,'planche'),5)});
 test('catching up counts the latest session once',()=>{const it=(k,step,sets)=>({k,step,unit:'s',t:1,n:1,sets}),D=fresh();D.h=[{id:'b',at:N,ph:'1',d:0,items:[it('lsit',0,[30,32])]},{id:'a',at:N-9e8,ph:'1',d:0,items:[it('lsit',0,[10]),it('handstand',0,[30])]}];
   assert.deepEqual(L.catchUp(D).map(x=>x.k),['lsit','handstand']);assert.equal(L.idx(D,'lsit'),1);assert.equal(L.tidy(D.p).auto,1);const E=fresh();E.h=[{id:'b',at:N,ph:'1',d:0,items:[it('lsit',0,[12])]},D.h[1]];E.h[1].items=[it('lsit',0,[30])];assert.deepEqual(L.catchUp(E),[])});
+
+test('a favorite creator is searched first and everyone stays one tap away',()=>{
+  const q='tuck planche tutorial',get=u=>new URL(u).searchParams;
+  assert.equal(videos(L.blank(),q).all,null);
+  const yt=videos({fav:'heria',favOn:'yt'},q);
+  assert.equal(get(yt.first.url).get('search_query'),'Chris Heria '+q);assert.equal(get(yt.all.url).get('search_query'),q);
+  assert.match(get(videos({fav:'heria',favOn:'ig'},q).first.url).get('q'),/^site:instagram\.com .*chrisheria.*tuck planche/);
+});
+test('the favorite survives saving, and unknown values are dropped',()=>{
+  assert.equal(L.tidy({fav:'heria',favOn:'ig'}).fav,'heria');assert.equal(L.tidy({fav:'heria',favOn:'ig'}).favOn,'ig');
+  assert.equal(L.tidy({fav:'toString',favOn:'x'}).fav,null);assert.equal(L.tidy({}).favOn,'yt');
+  assert.equal(L.merge({p:L.tidy({fav:'cali'}),h:[]},{p:L.tidy({}),h:[]}).p.fav,'cali');
+});

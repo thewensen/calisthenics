@@ -1,10 +1,11 @@
 /* Pure training logic. D = {p: profile, h: history, newest first}. No DOM, no storage. */
 import {S,F,X,PLAN,KEYS,REST,ALSO} from './program.js';
+import {CREATORS,PLACES} from './creators.js';
 import {ITEMS,GEAR,INSTEAD,can,met,word} from './gear.js';
 const DAY=864e5;
 export const num=v=>Math.max(0,Math.min(9999,Math.round(Number(v)||0)));
 export const clone=o=>JSON.parse(JSON.stringify(o));
-export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0});
+export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0,fav:null,favOn:'yt'});
 
 export const kg=v=>Math.max(0,Math.min(200,Math.round((Number(v)||0)*4)/4));
 const nums=a=>(Array.isArray(a)?a:[]).slice(0,60).map(v=>v==null?null:num(v));
@@ -18,6 +19,7 @@ export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};
   for(const k in F)p.base[k]=num(d.base?.[k]);
   for(const k in p.w)if(d.w?.[k]!=null)p.w[k]=kg(d.w[k]);
   if(Array.isArray(d.gear))p.gear=Object.keys(ITEMS).filter(k=>d.gear.includes(k));
+  if(Object.hasOwn(CREATORS,d.fav))p.fav=d.fav;if(Object.hasOwn(PLACES,d.favOn))p.favOn=d.favOn;
   if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.auto=d.auto?1:0;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
   p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[num(m.step)]&&stamp(m.at)).map(m=>({k:m.k,step:num(m.step),at:stamp(m.at)}));
   const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:(Array.isArray(r.done)?r.done:[]).filter(known).map(item)};
@@ -150,4 +152,4 @@ export function parse(text){let t=String(text).trim();const m=t.match(/#import=(
   const o=JSON.parse(t.startsWith('{')?t:new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
   if(o?.app!=='calisthenics-trainer'||!o.p)throw new Error('Not a Calisthenics trainer backup');
   return{p:tidy(o.p),h:tidyHist(o.h)}}
-export const merge=(D,x)=>({p:{...x.p,gear:x.p.gear||D.p?.gear||null},h:[...x.h,...D.h.filter(s=>!x.h.some(y=>y.id===s.id))].sort((a,b)=>b.at-a.at)});
+export const merge=(D,x)=>({p:{...x.p,gear:x.p.gear||D.p?.gear||null,...(x.p.fav||!D.p?.fav?{}:{fav:D.p.fav,favOn:D.p.favOn})},h:[...x.h,...D.h.filter(s=>!x.h.some(y=>y.id===s.id))].sort((a,b)=>b.at-a.at)});
