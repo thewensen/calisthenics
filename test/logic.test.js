@@ -92,5 +92,6 @@ test('the favorite survives saving, and unknown values are dropped',()=>{
   assert.equal(L.merge({p:L.tidy({fav:'cali'}),h:[]},{p:L.tidy({}),h:[]}).p.fav,'cali');
 });
 test('a creator without a confirmed Instagram is searched on YouTube',()=>{
-  const u=new URL(videos({fav:'lin',favOn:'ig'},'planche').first.url);assert.equal(u.hostname,'www.youtube.com');assert.equal(u.searchParams.get('search_query'),'Peter Lin calisthenics planche');
+  const u=new URL(videos({fav:'rep',favOn:'ig'},'planche').first.url);assert.equal(u.hostname,'www.youtube.com');assert.equal(u.searchParams.get('search_query'),'The Rep Theory planche');
+  assert.match(new URL(videos({fav:'lin',favOn:'yt'},'planche').first.url).searchParams.get('q'),/^site:instagram\.com "peter\.c\.lin" planche$/);
 });
