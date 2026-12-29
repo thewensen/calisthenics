@@ -9,13 +9,13 @@ const fill=(n,v,...a)=>[...a,...Array(n-a.length).fill(v)];
 export const WORKS={pull:[PULL],push:[PUSH],dip:[DIP],row:['traps lats|rear biceps fore abs'],ham:['hams glutes|lower calves abs'],wpull:[PULL],wdip:[DIP],
   pistol:fill(6,PISTOL,'quads glutes|hams calves lower'),
   lsit:fill(7,LSIT,'triceps|chest front lats traps'),
-  handstand:fill(7,STAND,'abs|front side glutes quads'),
-  muscleup:[PULL,DIP,PULL,MU,MU,MU],
-  backlever:fill(6,BACK,PULL,'front biceps|chest lats fore'),
+  handstand:fill(8,STAND,'abs|front side glutes quads'),
+  muscleup:[PULL,DIP,PULL,MU,MU,MU,MU],
+  backlever:fill(7,BACK,PULL,'front biceps|chest lats fore'),
   flag:fill(6,FLAG,'lats front triceps|biceps traps abs'),
   hspu:fill(9,PIKE,PIKE,STAND),
-  frontlever:fill(6,FRONT,PULL),onearm:fill(5,PULL),
-  planche:fill(7,PLANCHE,PUSH)};
+  frontlever:fill(7,FRONT,PULL),onearm:fill(5,PULL),
+  planche:fill(8,PLANCHE,PUSH)};
 export const works=(k,step=0)=>{const l=WORKS[k];return l[Math.min(step,l.length-1)].split('|').map(s=>s.split(' '))};
 
 /* Sets per muscle. A helping muscle gets half a set. Two minutes of balance practice count as one set. */

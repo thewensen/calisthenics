@@ -8,6 +8,7 @@ low:['Low bar','Between waist and chest height'],
 pbars:['Dip bars','Two parallel bars, about shoulder width'],
 para:['Parallettes','Small bars that sit on the floor'],
 box:['Box or bench','About knee height'],
+band:['Light resistance band','A long loop, for help with muscle-ups'],
 weight:['Weight you can add','A belt with plates, or a dumbbell'],
 pole:['Vertical pole or wall bars','Fixed firmly, for the human flag']};
 const any=(...of)=>({of}),swap=(home,...of)=>({of,home});
@@ -15,20 +16,21 @@ const HANG=any('bar','high','rings'),BAR=any('bar','high'),OPEN=any('high','ring
   STEP=swap('A sturdy chair against a wall','box'),LOAD=swap('A backpack loaded with books, straps tight','weight'),
   ROW=swap('A heavy, stable table. Check it can’t tip before you hang under it','low','rings'),
   CHAIRS=swap('Two sturdy chairs that can’t slide','pbars','para'),FLOOR=swap('The floor, which is harder on your wrists','para');
+const BAND=swap('A box under the bar, for light help from one foot','band');
 const rep=(n,...x)=>Array(n).fill(x);
 export const GEAR={
 pull:[[HANG]],pull0:[[HANG]],dip:[[any('pbars','rings')]],dip0:[[any('pbars')]],push:[[]],push0:[[swap('A stair, or a table that can’t slide','box')]],
 row:[[ROW]],ham:[[swap('A towel or sliders on a smooth floor')]],wpull:[[HANG,LOAD]],wdip:[[any('pbars'),LOAD]],
 pistol:[[],[STEP],[swap('A door frame to hold')],[STEP],[swap('A low step or stair, about mid-shin height')],[]],
 lsit:rep(7,CHAIRS),
-handstand:[[],...rep(6,WALL)],
-muscleup:[[HANG],[any('high')],[BAR],[any('low','rings')],[OPEN],[OPEN]],
-backlever:[[HANG],...rep(5,OPEN)],
+handstand:[[],...rep(7,WALL)],
+muscleup:[[HANG],[any('high')],[BAR],[any('low','rings')],[OPEN],[OPEN,BAND],[OPEN]],
+backlever:[[HANG],...rep(6,OPEN)],
 flag:[[HANG],...rep(5,any('pole'))],
 hspu:[[],[WALL],[STEP],[STEP],[WALL,MAT],[WALL,MAT],[WALL,any('para')],[MAT],[any('para')]],
-frontlever:rep(6,HANG),
+frontlever:rep(7,HANG),
 onearm:[[HANG],[HANG],[BAR,swap('A towel or strong strap')],[BAR],[BAR]],
-planche:[[],[],[],...rep(4,FLOOR)]};
+planche:[[],[],[],...rep(5,FLOOR)]};
 /* Extra work at the end of a session. */
 export const EXTRA={muscleup:[any('high')],backlever:[OPEN],flag:[HANG],hspu:[ROW],frontlever:[HANG],onearm:[HANG],planche:[ROW]};
 /* Trained in place of an exercise when its equipment is missing. */

@@ -1,31 +1,34 @@
 /* Pure training logic. D = {p: profile, h: history, newest first}. No DOM, no storage. */
-import {S,F,X,PLAN,KEYS,REST,ALSO} from './program.js';
+import {S,F,X,PLAN,KEYS,REST,ALSO,ADDED} from './program.js';
 import {tidyRun,tidyRuns} from './run.js';
 import {ITEMS,GEAR,INSTEAD,can,met,word} from './gear.js';
 const DAY=864e5;
 export const num=v=>Math.max(0,Math.min(9999,Math.round(Number(v)||0)));
 export const clone=o=>JSON.parse(JSON.stringify(o));
-export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0,run:null});
+export const blank=(now=Date.now())=>({v:2,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0,run:null});
 
 export const kg=v=>Math.max(0,Math.min(200,Math.round((Number(v)||0)*4)/4));
 const nums=a=>(Array.isArray(a)?a:[]).slice(0,60).map(v=>v==null?null:num(v));
 const stamp=v=>{const n=Number(v);return Number.isFinite(n)&&n>0&&n<4e12?n:0};
-const item=i=>({k:i.k,step:num(i.step),unit:['s','reps','min'].includes(i.unit)?i.unit:'reps',t:num(i.t),n:num(i.n),sets:nums(i.sets).filter(v=>v!=null),...(X[i.k]?.w?{w:kg(i.w)}:{})});
-const known=i=>i&&(F[i.k]||X[i.k]||S[i.k]?.st[num(i.step)]);
+/* Data saved before version 2 counts steps without the ones in ADDED. Later steps, and people already on them, move along one. */
+const old=o=>!(Number(o?.v)>=2),shift=(k,i,was)=>was&&Object.hasOwn(ADDED,k)&&num(i)>=ADDED[k]?num(i)+1:num(i);
+const item=(i,was)=>({k:i.k,step:shift(i.k,i.step,was),unit:['s','reps','min'].includes(i.unit)?i.unit:'reps',t:num(i.t),n:num(i.n),sets:nums(i.sets).filter(v=>v!=null),...(X[i.k]?.w?{w:kg(i.w)}:{})});
+const known=(i,was)=>i&&(F[i.k]||X[i.k]||S[i.k]?.st[shift(i.k,i.step,was)]);
+const items=(l,was)=>(Array.isArray(l)?l:[]).filter(i=>known(i,was)).map(i=>item(i,was));
 /* Everything read from storage, a file or a code passes through here. */
-export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};
-  for(const k of KEYS)p.steps[k]=Math.min(num(d.steps?.[k]),S[k].st.length);
-  for(const k of KEYS)S[k].st.forEach((_,i)=>{const v=d.best?.[k+':'+i];if(v!=null)p.best[k+':'+i]=num(v)});
+export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};const was=old(d);
+  for(const k of KEYS)p.steps[k]=Math.min(shift(k,d.steps?.[k],was),S[k].st.length);
+  for(const k of KEYS)S[k].st.forEach((_,i)=>{const v=d.best?.[k+':'+i],j=shift(k,i,was);if(v!=null&&S[k].st[j])p.best[k+':'+j]=num(v)});
   for(const k in F)p.base[k]=num(d.base?.[k]);
   for(const k in p.w)if(d.w?.[k]!=null)p.w[k]=kg(d.w[k]);
   if(Array.isArray(d.gear))p.gear=Object.keys(ITEMS).filter(k=>d.gear.includes(k));
   p.run=tidyRun(d.run);
   if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.auto=d.auto?1:0;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
-  p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[num(m.step)]&&stamp(m.at)).map(m=>({k:m.k,step:num(m.step),at:stamp(m.at)}));
-  const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:(Array.isArray(r.done)?r.done:[]).filter(known).map(item)};
+  p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[shift(m.k,m.step,was)]&&stamp(m.at)).map(m=>({k:m.k,step:shift(m.k,m.step,was),at:stamp(m.at)}));
+  const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:items(r.done,was)};
     for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)])){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;for(const t of Object.keys(r.tick||{}).slice(0,60))if((/^w-[a-z-]{1,20}$/.test(t)||t.startsWith('up-')&&S[t.slice(3)])&&r.tick[t]===true)q.tick[t]=true;p.draft=q}
   return p}
-export const tidyHist=h=>(Array.isArray(h)?h:[]).filter(s=>s&&/^[\w-]{1,40}$/.test(s.id)&&stamp(s.at)&&Object.hasOwn(PLAN,s.ph)).map(s=>({id:s.id,at:stamp(s.at),ph:s.ph,d:num(s.d)%3,min:num(s.min),items:(Array.isArray(s.items)?s.items:[]).filter(known).map(item)})).sort((a,b)=>b.at-a.at);
+export const tidyHist=h=>(Array.isArray(h)?h:[]).filter(s=>s&&/^[\w-]{1,40}$/.test(s.id)&&stamp(s.at)&&Object.hasOwn(PLAN,s.ph)).map(s=>({id:s.id,at:stamp(s.at),ph:s.ph,d:num(s.d)%3,min:num(s.min),items:items(s.items,old(s)),v:2})).sort((a,b)=>b.at-a.at);
 
 export const idx=(D,k)=>Math.min(num(D.p.steps[k]),S[k].st.length);
 export const owned=(D,k)=>idx(D,k)>=S[k].st.length;
@@ -111,7 +114,7 @@ const same=(D,k,step)=>S[k]?S[k].st[step][0]:num(D.p.base[k])<1?'':AS[k]||'';
 const top=(D,k)=>Math.max(num(D.p.base[k]),...KEYS.flatMap(s=>S[s].st.map((x,i)=>x[0]===AS[k]?num(D.p.best[s+':'+i]):0)));
 /* Does a best of v pass this step? 'yes', 'no', or 'ask' when the numbers can't tell. */
 export function verdict(D,k,step,v){const pv=S[k].st[step][2],also=ALSO[k]?.[step];if(pv&&num(v)<pv)return'no';
-  if(!pv&&!also)return'ask';return(also||[]).every(([x,n])=>n?top(D,x)>=n:idx(D,x)>0)?'yes':'ask'}
+  if(!pv&&!also)return'ask';return(also||[]).every(([x,n])=>x==='ask'?false:n?top(D,x)>=n:idx(D,x)>0)?'yes':'ask'}
 /* Where the open session stands on passing k: 'yes' moves it up when the session is closed. */
 export function passing(D,k){const d=D.p.draft,l=(d?.log[k]||[]).filter(v=>v!=null);if(!S[k]||!l.length||owned(D,k)||rx(D,k).step!==idx(D,k))return'no';
   return d.tick['up-'+k]?'yes':verdict(D,k,idx(D,k),Math.max(...l))}
@@ -137,7 +140,7 @@ export function finish(D,now=Date.now()){const d=D.p.draft;if(!d)return null;
       if(i.sets.length>=i.n&&Math.min(...i.sets)>=X[i.k].t&&week(D,now)!==4)D.p.w[i.k]=kg(i.w+2.5);else if(Math.max(...i.sets)<3)D.p.w[i.k]=kg(i.w-2.5)}
     else if(F[i.k]){const b=num(D.p.base[i.k]);if(b>0&&m>b){D.p.base[i.k]=m;prs.push({k:i.k,v:m,unit:i.unit})}}
     else if(i.unit!=='min'){const b=i.k+':'+i.step,was=D.p.best[b];if(m>i.t&&m>num(was)){D.p.best[b]=m;prs.push({k:i.k,step:i.step,v:m,unit:i.unit})}}}
-  const rec={id:'s'+now.toString(36),at:now,ph:d.ph,d:d.d,min:Math.min(600,Math.round((now-d.at)/6e4)),items};
+  const rec={id:'s'+now.toString(36),at:now,ph:d.ph,d:d.d,min:Math.min(600,Math.round((now-d.at)/6e4)),items,v:2};
   D.h=[rec,...D.h];D.p.next=(d.d+1)%3;D.p.draft=null;return{rec,prs,ups:promote(D,items,k=>d.tick['up-'+k],now)}}
 
 export const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
