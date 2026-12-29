@@ -112,3 +112,14 @@ body:has(#play:not([hidden])) #toast{inset:calc(12px + env(safe-area-inset-top))
 #unlock{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:linear-gradient(90deg,var(--acc) 50%,var(--ink) 50%) 100%/200% 100%}#unlock.held{background-position:0;transition:background-position .9s linear}
 .play .chips{margin:0;padding:2px}
 .rt .big{font-size:clamp(48px,16vw,66px)}.play .hero .art{color:inherit}
+/* form check */
+.play>.fmid{grid-template-rows:auto minmax(0,1fr) auto}.play>.fmid:has(.cam){height:100%}.play>.fset{grid-template-rows:auto auto auto 1fr auto}
+.tag{font-size:13px;font-weight:650;padding:3px 9px;border-radius:9px;background:var(--tint);color:var(--acc)}
+.hid{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}.hid:focus-visible{outline:0}label.btn:has(+.hid:focus-visible){outline:3px solid var(--acc);outline-offset:3px}
+.cam{position:relative;border-radius:22px;overflow:hidden;background:#000;min-height:0;height:100%;color:#fff}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.cam.mir video,.cam.mir canvas{transform:scaleX(-1)}
+.camt{position:absolute;left:0;right:0;bottom:0;padding:40px 18px 16px;display:grid;justify-items:center;background:linear-gradient(#0000,#000a);font-weight:650;font-size:18px}.camt .big{font-size:88px;line-height:1;font-variant-numeric:tabular-nums}
+.load{height:8px;border-radius:4px;background:var(--raise);overflow:hidden}.load i{display:block;height:100%;background:var(--acc)}
+.score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.score h1{font-size:60px;white-space:nowrap}.score h1 .soft{font-size:17px;letter-spacing:0}.score canvas{max-width:min(170px,40vw);max-height:230px;border-radius:18px;display:block}
+.lad2{display:grid;gap:14px}.lad2 li{background:var(--card);border-radius:18px;padding:14px 16px}
+.part{display:grid;grid-template-columns:130px minmax(0,1fr) 34px;gap:12px;align-items:center;padding:12px 0}.part i{height:8px;border-radius:4px;background:var(--raise);overflow:hidden}.part b{display:block;height:100%;background:var(--ink);border-radius:4px}.part .dose{text-align:right}

@@ -1,3 +1,4 @@
+import * as FC from '../js/form.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,REST,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
 import * as R from '../js/run.js';
@@ -100,3 +101,21 @@ test('progress saved before the new steps stays on the same exercise, and moves 
   const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{lsit:[5]},tick:{},done:[]};L.finish(D,N);assert.deepEqual(L.tidyHist(D.h),D.h)});
 test('the weighted pull-up mark for the one-arm pull-up is always asked',()=>{const D=fresh();D.p.base.pull=20;assert.equal(L.verdict(D,'onearm',1,5),'ask');assert.equal(L.verdict(D,'onearm',1,4),'no')});
 test('the band step can be done without a band',()=>{const D=fresh();D.p.steps.muscleup=5;D.p.gear=['high'];const r=L.rx(D,'muscleup',N);assert.equal(r.name,'Band-assisted muscle-up');assert.equal(r.step,5)});
+
+/* Stick people for the form check, side-on, both sides of the body on top of each other. */
+const body=o=>{const p=Array.from({length:33},()=>[0,0,.9]);[['s',11],['e',13],['w',15],['h',23],['k',25],['a',27],['heel',29],['toe',31]].forEach(([k,i])=>{p[i]=[...o[k],.95];p[i+1]=[...o[k],.6]});return p};
+const film=(f,sec)=>Array.from({length:sec*10},(_,i)=>({t:i/10,p:f(i/10)})),wave=t=>(1-Math.cos(t*Math.PI))/2;
+/* A push-up: b is how far down (0 to 1), hip moves the hips off the line in pixels, down is positive. */
+const pushUp=(b,hip=0)=>{const y=300-100*(1-b*.65),d=(300-y)/2,x=Math.sqrt(Math.max(0,2500-d*d));return body({s:[100,y],e:[100+x,y+d],w:[100,300],h:[220,y+(285-y)*.55+hip],k:[280,y+(285-y)*.8],a:[330,285],heel:[335,280],toe:[328,300]})};
+const squatAt=(b,deep=1)=>{const th=(1-b*deep)*Math.PI/2,k=[100,200],h=[100+50*Math.cos(th),200-50*Math.sin(th)];return body({s:[h[0]-20*b,h[1]-80],e:[60,h[1]-60],w:[40,h[1]-60],h,k,a:[110,250],heel:[115,256],toe:[90,256]})};
+const stand=(o={})=>body({w:[200,400],e:[200,360],s:[200,320],h:[200,230],k:[200,180],a:[200,130],heel:[204,125],toe:[190,118],...o});
+test('push-ups are counted and clean ones score full marks',()=>{const r=FC.check('push',film(t=>pushUp(wave(t)),10));assert.equal(r.n,5);assert.equal(r.score,100);assert.deepEqual(r.cues,[])});
+test('sagging, piked and shallow push-ups each get their own cue',()=>{const c=f=>FC.check('push',film(f,10)).cues.map(x=>x.t);assert.deepEqual(c(t=>pushUp(wave(t),40)),['Lift your hips']);assert.deepEqual(c(t=>pushUp(wave(t),-40)),['Lower your hips']);assert.deepEqual(c(t=>pushUp(wave(t)*.3)),['Go lower'])});
+test('facing the other way gives the same verdict',()=>{const flip=p=>p.map(([x,y,v])=>[600-x,y,v]),c=(m,f,n)=>FC.check(m,film(f,n));assert.deepEqual(c('push',t=>flip(pushUp(wave(t),40)),10).cues,c('push',t=>pushUp(wave(t),40),10).cues);const arch={h:[180,230],k:[190,180],a:[215,135]};assert.deepEqual(c('hand',()=>flip(stand(arch)),5).cues.map(x=>x.t),c('hand',()=>stand(arch),5).cues.map(x=>x.t))});
+test('squats are counted, and high ones are told to sit deeper',()=>{const a=FC.check('squat',film(t=>squatAt(wave(t)),10)),b=FC.check('squat',film(t=>squatAt(wave(t),.45),10));assert.equal(a.n,5);assert.equal(a.score,100);assert.equal(b.n,5);assert.equal(b.cues[0].t,'Sit deeper');assert.equal(b.cues[0].in,5)});
+test('a handstand hold is timed, and an arch and a pike are told apart',()=>{const c=o=>FC.check('hand',film(()=>stand(o),6)),a=c();assert.equal(a.score,100);assert.ok(Math.abs(a.n-5.9)<.11);assert.equal(c({h:[180,230],k:[190,180],a:[210,130]}).cues[0].t,'Flatten your back');assert.equal(c({h:[222,230],k:[212,180],a:[195,130]}).cues[0].t,'Open your hips')});
+test('no score is made up when the set can’t be seen',()=>{const no=(m,f)=>{const r=FC.check(m,film(f,6));assert.equal(r.ok,false);return r.why};assert.equal(no('push',()=>null),'We couldn’t see you');assert.equal(no('push',t=>squatAt(wave(t))),'No full reps found');assert.equal(no('hand',t=>squatAt(wave(t))),'No handstand found');assert.equal(no('squat',()=>stand()),'No full reps found');assert.equal(FC.check('push',[]).ok,false);
+  assert.equal(no('squat',t=>{const p=squatAt(wave(t));p[11][0]-=40;p[12][0]+=40;return p}),'Turn side-on');assert.equal(no('push',t=>pushUp(wave(t)).map(([x,y])=>[x,y,.3])),'The picture wasn’t clear enough')});
+test('filming ends by itself after the last rep or the hold',()=>{const p=film(t=>pushUp(t<4?wave(t):0),12);assert.equal(FC.live('push',p.slice(0,60)).over,false);assert.ok(FC.live('push',p).over);assert.equal(FC.live('push',film(()=>pushUp(0),12)).over,false);
+  const h=film(t=>t<5?stand():squatAt(0),9);assert.ok(FC.live('hand',h.slice(0,40)).on);assert.ok(FC.live('hand',h).over)});
+test('the form check is offered for the exercises it knows',()=>{assert.equal(FC.checkFor('Push-ups'),'push');assert.equal(FC.checkFor('Deep squat'),'squat');assert.equal(FC.checkFor('Wall-facing handstand'),'hand');assert.equal(FC.checkFor('Pike push-up'),null);assert.equal(FC.checkFor('Full handstand push-up'),null)});

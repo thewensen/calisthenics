@@ -3,6 +3,7 @@ import {S,F,X,PLAN,HOW,AB,KEYS,nameOf,moveOf} from './program.js';
 import * as L from './logic.js';
 import * as R from './run.js';
 import {warmup} from './warmup.js';
+import {checkFor} from './form.js';
 import {drawing,middle} from './figures.js';
 import {M,recent,upcoming,shade,bodyMap} from './muscles.js';
 import {D,user,accounts,state,prefs,savePrefs,save,sync,boot,watch,signUp,signIn,signOut,deleteAccount,resetEmail,newPassword,message} from './store.js';
@@ -23,8 +24,10 @@ let tt;function toast(m,b,fn){const t=$('toast');t.textContent='';const s=docume
 const undoable=(msg,fn,...ids)=>{const p=clone(D.p),h=clone(D.h),r=clone(D.r);fn();save(...ids);draw();toast(msg,'Undo',()=>{D.p={...p,u:D.p.u};D.h=h;D.r=r;save(...ids);draw()})};
 
 /* ---------- Navigation ---------- */
-let ob=null,open=null,sheet=null,W=null,G=null,first=true;
-const route=()=>{const[a,b]=location.hash.replace(/^#\/?/,'').split('/');return['today','skills','progress','you','skill','workout','account','run','running'].includes(a)?[a,b]:['today']};
+let ob=null,open=null,sheet=null,W=null,G=null,C=null,first=true;
+/* Full-screen parts: a workout, a run, or the form check. */
+const busy=()=>!!(W||G||C);
+const route=()=>{const[a,b]=location.hash.replace(/^#\/?/,'').split('/');return['today','skills','progress','you','skill','workout','account','run','running','form'].includes(a)?[a,b]:['today']};
 const nav=h=>{location.hash='#/'+h};
 addEventListener('hashchange',()=>{if(incoming())return;open=null;draw(true)});
 
@@ -67,8 +70,14 @@ function today(){const s=L.session(D),{keys,cuts}=L.fit(D,s),live=!!D.p.draft,w=
 /* ---------- Skills ---------- */
 const seg=k=>`<div class="seg" role="img" aria-label="${L.idx(D,k)} of ${S[k].st.length} steps passed">${S[k].st.map((_,j)=>`<i class="${j<L.idx(D,k)?'d':j===L.idx(D,k)?'c':''}"></i>`).join('')}</div>`;
 let filt='all';
+/* The camera check loads only when it is opened. */
+function enterForm(a){const me=C={},el=$('play');el.hidden=false;el.innerHTML='<div><h1 tabindex="-1" class="soft" style="font-size:20px">Opening the form check</h1></div>';
+  import('./camera.js').then(m=>{if(C===me){C=m.formCheck({el,ico,fig:(k,i)=>fig(k,i,true),beep,unlock,wake,leave:()=>go(formFrom)},a);el.querySelector('h1')?.focus({preventScroll:true})}}).catch(()=>{if(C===me){go(formFrom);toast('The form check didn’t load. Check your connection and try again.')}})}
+let formFrom='skills';
+const formRow='<button class="card row" data-a="form" id="form"><span><b>Form check</b> <span class="tag">Trial</span><br><span class="soft sm">Film push-ups, squats or a handstand and get a score</span></span>'+ico('go')+'</button>';
 function skills(){const act=new Set(PLAN[D.p.phase][1].flat()),ks=KEYS.filter(k=>filt==='all'||(filt==='plan'?act.has(k):L.owned(D,k)));
   return`<div class="app in-v"><header><h1 tabindex="-1">Skills</h1><p class="soft">${L.passed(D)} of ${L.TOTAL} steps passed</p></header>
+  ${formRow}
   <div class="chips">${[['all','All'],['plan','In your plan'],['own','Owned']].map(([v,t])=>`<button class="chip" data-a="filt" data-v="${v}" id="f-${v}" aria-pressed="${filt===v}">${t}</button>`).join('')}</div>
   ${ks.length?`<div class="grid">${ks.map(k=>`<button class="sk" data-a="skill" data-v="${k}" id="k-${k}">${fig(k)}<span><h3>${S[k].n}</h3><span class="soft sm">${L.owned(D,k)?'Owned':S[k].st[L.idx(D,k)][0]}</span></span>${seg(k)}</button>`).join('')}</div>`:'<p class="note">Pass every step of a skill and it shows up here.</p>'}</div>`}
 function skill(k){const s=S[k],i=L.idx(D,k),own=L.owned(D,k),c=s.st[i],b=D.p.best[k+':'+i];
@@ -187,7 +196,7 @@ function enter(){if(!D.p.draft){D.p.draft={ph:D.p.phase,d:D.p.next,at:Date.now()
   W={p,sel:null,val:null,t:null,asked:new Set(),end:null};wake(true)}
 const RND=2*Math.PI*132;
 const ring=(cls,f)=>`<svg class="r" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="132"/><circle id="arc" class="${cls}" cx="150" cy="150" r="132" stroke-dasharray="${RND}" stroke-dashoffset="${RND*(1-f)}"${f<=0?' style="opacity:0"':''}/></svg>`;
-function play(){const el=$('play');if(G)return playRun();if(!W){el.hidden=true;return}el.hidden=false;
+function play(){const el=$('play');if(C)return;if(G)return playRun();if(!W){el.hidden=true;return}el.hidden=false;
   if(W.end)return void(el.innerHTML=summary());
   const pg=pages(),p=pg[W.p],top=`<div class="bar"><button class="ico" data-a="pause" id="pause" aria-label="Pause or end session">${ico('x')}</button><div class="seg" style="flex:1" role="img" aria-label="Part ${W.p+1} of ${pg.length}">${pg.map((_,j)=>`<i class="${j<W.p?'d':j===W.p?'c':''}"></i>`).join('')}</div></div>`;
   const back=W.p?btn('pg','Back','','-1'):'';
@@ -227,7 +236,7 @@ function drawSheet(){const d=$('dlg');if(!sheet){if(d.open)d.close();return}cons
   if(n==='gear')h=`<div><h2>What do you have?</h2><p class="soft">Tick everything you can use, at home, a park or a gym.</p></div>${gearList(v)}`+btn('savegear','Save','pri');
   if(n==='kit'){const l=sessionKit(L.keysOf(D,L.session(D)));h=`<h2>What you’ll need</h2>${l.length?`<div class="list">${l.map(x=>`<div style="padding:12px 0"><b>${x.t}</b><br><span class="soft sm">For ${[...new Set(x.use)].join(', ')}</span>${x.home?`<br><span class="sm">At home: ${x.home[0].toLowerCase()+x.home.slice(1)}</span>`:''}</div>`).join('')}</div>`:'<p>No equipment for this session.</p>'}`+btn('gear',D.p.gear?'Change my equipment':'Choose my equipment')+btn('hide','Close','inv')}
   if(n==='warmup'){const w=warmup(D);h=`<div><h2>Warm-up</h2><p class="soft">About ${w.min} minutes, at the start of this session.</p></div><div class="list">${w.items.map(x=>`<div class="wu"><div style="padding:12px 0"><b>${x.n}</b> · <span class="dose sm">${x.dose}</span><br><span class="soft">${x.how}${forUse(x)}</span></div>${watchBtn(x)}</div>`).join('')}</div>`+btn('hide','Close','inv')}
-  if(n==='info'){const r=L.rx(D,v);h=`<div class="bar"><div><h2>${moveOf(v,r.step)}</h2><p class="soft">${sub(v,r)}</p></div><div style="width:84px">${fig(v,r.step)}</div></div><p><b>${dose(r)}${r.side?' '+r.side:''}.</b> ${r.how}.</p><p><b>How hard:</b> ${r.effort}${r.tip?' '+r.tip:''}</p><p class="soft">${r.kind==='bal'?'':'If you can’t reach the number with clean form, stop there. Log what you actually did. '}Back off if a joint gets sore.</p>${restLine(r)?`<p>${restLine(r)}.</p>`:''}<p class="soft">${r.goal}</p>${r.warn?`<p class="note">${r.warn}</p>`:''}${kit(v,r.step)}${cues(v,r.step)}${S[v]&&!W?btn('skill','See the full ladder','',v):''}`+btn('hide','Close','inv')}
+  if(n==='info'){const r=L.rx(D,v);h=`<div class="bar"><div><h2>${moveOf(v,r.step)}</h2><p class="soft">${sub(v,r)}</p></div><div style="width:84px">${fig(v,r.step)}</div></div><p><b>${dose(r)}${r.side?' '+r.side:''}.</b> ${r.how}.</p><p><b>How hard:</b> ${r.effort}${r.tip?' '+r.tip:''}</p><p class="soft">${r.kind==='bal'?'':'If you can’t reach the number with clean form, stop there. Log what you actually did. '}Back off if a joint gets sore.</p>${restLine(r)?`<p>${restLine(r)}.</p>`:''}<p class="soft">${r.goal}</p>${r.warn?`<p class="note">${r.warn}</p>`:''}${kit(v,r.step)}${cues(v,r.step)}${!W&&checkFor(moveOf(v,r.step))?btn('form','Check my form with the camera','',checkFor(moveOf(v,r.step))):''}${S[v]&&!W?btn('skill','See the full ladder','',v):''}`+btn('hide','Close','inv')}
   if(n==='pass'){const x=S[v].st[L.idx(D,v)];h=`<div style="width:150px;margin:auto">${fig(v,L.idx(D,v))}</div><div><h2>Did you pass this step?</h2><p>To pass ${x[0]}: ${x[1]}. Your log can’t show all of that, so tell us.</p></div>`+two(btn('hide','Not yet'),btn(W?'passed':'up','Yes, move up','pri',v))}
   if(n==='best'){const x=S[v].st[L.idx(D,v)];h=`<div><h2>Test your best</h2><p class="soft">${x[0]}. One all-out try with clean form, after a warm-up.</p></div><div class="card">${stepper('bestv',x[3]==='s'?'Seconds':'Reps',num(D.p.best[v+':'+L.idx(D,v)]))}</div>`+two(btn('hide','Cancel'),btn('savebest','Save','pri',v))}
   if(n==='pause'){const c=L.countSets(D.p.draft);h=`<div><h2>Leave this session?</h2><p class="soft">${c?`${c} set${c===1?'':'s'} logged. You can come back to it later.`:'Nothing is logged yet.'}</p></div><div class="sec">${btn('hide','Keep training','pri')}${btn('later','Continue later')}${c?btn('finish','Finish now'):''}${btn('discard','Discard session')}</div>`}
@@ -249,13 +258,14 @@ const TABS=[['today','Today'],['skills','Skills'],['run','Run'],['progress','Pro
 function draw(moved=false){const[r,a]=route(),f=document.activeElement?.id,y=scrollY;let h,tabs=true;
   if(r==='workout'&&D.set&&!ob){if(!W)enter()}else if(W){W=null;wake(false)}
   if(r==='running'&&D.set&&!ob&&(D.p.run?.live||G?.rec)){if(!G)enterRun()}else if(G){G=null;wake(false)}
+  if(r==='form'&&D.set&&!ob){if(!C)enterForm(a)}else if(C){C.close?.();C=null}
   if(r==='account'&&accounts&&!user){if($('acform')&&!moved)return;h=account();tabs=false}
   else if(ob){h=level();tabs=false}else if(!D.set){h=welcome();tabs=false}
   else h=r==='skills'?skills():r==='skill'&&S[a]?skill(a):r==='progress'?progress():r==='you'?you():r==='run'||r==='running'?run():today();
-  $('app').innerHTML=h;$('app').inert=!!(W||G);if(!moved)$('app').firstElementChild.classList.remove('in-v');
-  $('nav').hidden=!tabs||!!(W||G);$('nav').innerHTML=`<div>${TABS.map(([v,t])=>`<a href="#/${v}"${r===v||v==='skills'&&r==='skill'?' aria-current="page"':''}>${ico(v)}${t}</a>`).join('')}</div>`;
-  play();document.body.style.overflow=W||G?'hidden':'';
-  if(moved){scrollTo(0,0);if(!first)(W||G?$('play'):$('app')).querySelector('h1')?.focus({preventScroll:true})}else{scrollTo(0,y);if(f)$(f)?.focus({preventScroll:true})}first=false}
+  $('app').innerHTML=h;$('app').inert=busy();if(!moved)$('app').firstElementChild.classList.remove('in-v');
+  $('nav').hidden=!tabs||busy();$('nav').innerHTML=`<div>${TABS.map(([v,t])=>`<a href="#/${v}"${r===v||v==='skills'&&r==='skill'?' aria-current="page"':''}>${ico(v)}${t}</a>`).join('')}</div>`;
+  play();document.body.style.overflow=busy()?'hidden':'';
+  if(moved){scrollTo(0,0);if(!first)(busy()?$('play'):$('app')).querySelector('h1')?.focus({preventScroll:true})}else{scrollTo(0,y);if(f)$(f)?.focus({preventScroll:true})}first=false}
 const theme=()=>{if(prefs.theme==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=prefs.theme};
 const go=(h)=>{if(location.hash==='#/'+h)draw(true);else nav(h)};
 const wipe=()=>{D.p.draft=null;W=null;wake(false)};
@@ -265,7 +275,7 @@ const readBase=(pre,o)=>{for(const k in F)if($(pre+k))o[k]=Math.min(300,num($(pr
 const A={
 go(){nav('workout')},day(v){D.p.next=+v;save();draw()},info(v){show('info',v)},hide,
 phase(v){undoable('Plan changed',()=>{D.p.phase=v;D.p.next=0;D.p.block=Date.now()})},
-filt(v){filt=v;draw()},skill(v){hide();nav('skill/'+v)},back(){nav('skills')},step(v){const i=L.idx(D,route()[1]),on=open===null?i===+v:open===+v;open=on?-1:+v;draw()},
+filt(v){filt=v;draw()},form(v){formFrom=route()[0]==='today'?'today':'skills';hide();nav('form'+(v?'/'+v:''))},skill(v){hide();nav('skill/'+v)},back(){nav('skills')},step(v){const i=L.idx(D,route()[1]),on=open===null?i===+v:open===+v;open=on?-1:+v;draw()},
 best(v){show('best',v)},savebest(v){const i=L.idx(D,v),b=num($('bestv').value),x=S[v].st[i];D.p.best[v+':'+i]=b;save();hide();draw();const y=L.verdict(D,v,i,b);if(y==='yes')A.up(v);else if(y==='ask')show('pass',v);else toast('Best saved. Your sets are updated.')},
 up(v){hide();const o=L.idx(D,v);if(W&&pages()[W.p]===v){W.sel=W.val=W.t=null}undoable(o+1>=S[v].st.length?`${S[v].n}: you own it`:`Step ${o+2}: ${S[v].st[o+1][0]}`,()=>L.moveUp(D,v));open=null;draw()},
 down(v){undoable('Moved back one step',()=>L.moveDown(D,v));open=null;draw()},
@@ -330,7 +340,7 @@ function take(text){try{show('confirm',L.parse(text))}catch{fail('imerr','That i
 function incoming(){if(!location.hash.startsWith('#import='))return false;const h=location.hash;history.replaceState(null,'',location.pathname+'#/today');draw(true);try{show('confirm',L.parse(h))}catch{toast('That transfer link is damaged. Copy it again.')}return true}
 
 /* Count passes from before the app moved people up by itself. Signed in, wait for a clean sync so newer training is never overwritten. */
-function catchUp(){if(!D.set||ob||W||G||D.p.draft||D.p.auto||user&&(state.problem||!state.saved))return;D.p.auto=1;let n;const p=clone(D);n=L.catchUp(p);if(!n.length)return save();
+function catchUp(){if(!D.set||ob||busy()||D.p.draft||D.p.auto||user&&(state.problem||!state.saved))return;D.p.auto=1;let n;const p=clone(D);n=L.catchUp(p);if(!n.length)return save();
   undoable(n.length===1?`You passed ${S[n[0].k].st[n[0].step][0]}. Moved up.`:`Moved up in ${n.length} skills: ${n.map(x=>S[x.k].n).join(', ')}`,()=>{D.p=p.p})}
 
 /* ---------- Start ---------- */
