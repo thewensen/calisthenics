@@ -1,6 +1,6 @@
 # Calisthenics trainer
 
-A phone web app for learning ten calisthenics skills. Plain HTML, CSS and JavaScript with no build step.
+A phone web app for learning ten calisthenics skills and following running programs (`js/run.js`). Plain HTML, CSS and JavaScript with no build step.
 
 - Run it: `python3 -m http.server` in this folder, then open the address it prints.
 - Test it: `npm test`

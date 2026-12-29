@@ -2,7 +2,9 @@
    app works offline. Without an account, everything stays on this phone. */
 import {ACCOUNT_URL,ACCOUNT_KEY} from './config.js';
 import {blank,tidy,tidyHist} from './logic.js';
-export const D={p:blank(),h:[],set:false};
+import {tidyRuns} from './run.js';
+/* p = profile, h = strength sessions, r = runs. Sessions and runs share the workouts table; run ids start with r. */
+export const D={p:blank(),h:[],r:[],set:false};
 export let user=null;
 export const accounts=!!(ACCOUNT_URL&&ACCOUNT_KEY);
 export const state={saved:true,problem:false};
@@ -11,8 +13,8 @@ export const watch=f=>{onchange=f};
 const GUEST='cali:guest',LAST='cali:last',key=()=>user?'cali:u:'+user.id:GUEST;
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{state.problem=true}};
-const cache=()=>{put(key(),{set:D.set,p:D.p,h:D.h,q})};
-function load(k){const o=get(k);D.p=tidy(o?.p);D.p.u=Number(o?.p?.u)||0;D.h=tidyHist(o?.h);D.set=!!o?.set;q={p:!!o?.q?.p,s:Array.isArray(o?.q?.s)?o.q.s:[]};state.saved=!q.p&&!q.s.length}
+const cache=()=>{put(key(),{set:D.set,p:D.p,h:D.h,r:D.r,q})};
+function load(k){const o=get(k);D.p=tidy(o?.p);D.p.u=Number(o?.p?.u)||0;D.h=tidyHist(o?.h);D.r=tidyRuns(o?.r);D.set=!!o?.set;q={p:!!o?.q?.p,s:Array.isArray(o?.q?.s)?o.q.s:[]};state.saved=!q.p&&!q.s.length}
 export const prefs=Object.assign({theme:'auto',sound:true},get('cali:prefs'));
 export const savePrefs=()=>put('cali:prefs',prefs);
 
@@ -31,15 +33,16 @@ const check=r=>{if(r.error)throw r.error;return r.data};
 /* Send what changed here, then take what changed elsewhere. */
 export async function sync(){if(!user)return;if(running){again=true;return}running=true;const me=user.id;let changed=false;
   try{const c=await client(),ids=[...q.s];
-    if(ids.length)check(await c.from('workouts').upsert(ids.map(id=>{const s=D.h.find(x=>x.id===id);return{user_id:me,id,data:s||null,deleted:!s}})));
+    if(ids.length)check(await c.from('workouts').upsert(ids.map(id=>{const s=D.h.find(x=>x.id===id)||D.r.find(x=>x.id===id);return{user_id:me,id,data:s||null,deleted:!s}})));
     if(user?.id!==me)return;q.s=q.s.filter(id=>!ids.includes(id));
     if(q.p){const u=D.p.u;check(await c.from('profiles').upsert({user_id:me,data:D.p,updated_ms:u}));if(user?.id!==me)return;if(D.p.u===u)q.p=false}
     const pr=check(await c.from('profiles').select('data,updated_ms').eq('user_id',me).maybeSingle());
     const rows=[];for(let i=0;;i+=1000){const b=check(await c.from('workouts').select('id,data').eq('user_id',me).eq('deleted',false).order('id').range(i,i+999));rows.push(...b);if(b.length<1000)break}
     if(user?.id!==me)return;
     if(pr&&Number(pr.updated_ms)>(D.p.u||0)){D.p=tidy(pr.data);D.p.u=Number(pr.updated_ms);D.set=true;q.p=false;changed=true}
-    const mine=D.h.filter(s=>q.s.includes(s.id)),h=tidyHist([...rows.map(r=>r.data).filter(s=>!q.s.includes(s?.id)),...mine]);
+    const all=[...rows.map(r=>r.data).filter(s=>!q.s.includes(s?.id)),...[...D.h,...D.r].filter(s=>q.s.includes(s.id))],h=tidyHist(all),rr=tidyRuns(all);
     if(JSON.stringify(h)!==JSON.stringify(D.h)){D.h=h;changed=true}
+    if(JSON.stringify(rr)!==JSON.stringify(D.r)){D.r=rr;changed=true}
     state.saved=!q.p&&!q.s.length;state.problem=false;cache();return true
   }catch(e){state.problem=true;return false}
   finally{running=false;onchange(changed?'data':'status');if(again){again=false;clearTimeout(tm);tm=setTimeout(sync,300)}}}
@@ -47,9 +50,9 @@ export async function sync(){if(!user)return;if(running){again=true;return}runni
 /* First time this account is used here. Work done without an account moves into it. */
 async function enter(u){const g=get(GUEST);user={id:u.id,email:u.email};put(LAST,user);load(key());
   const ok=await sync();
-  if(g?.set){const gp=tidy(g.p),gh=tidyHist(g.h);
-    if(!D.set&&ok){D.p=gp;D.h=gh;save(...gh.map(s=>s.id));localStorage.removeItem(GUEST)}
-    else if(ok){const add=gh.filter(s=>!D.h.some(x=>x.id===s.id));if(add.length){D.h=tidyHist([...D.h,...add]);save(...add.map(s=>s.id))}localStorage.removeItem(GUEST)}}
+  if(g?.set){const gp=tidy(g.p),gh=tidyHist(g.h),gr=tidyRuns(g.r);
+    if(!D.set&&ok){D.p=gp;D.h=gh;D.r=gr;save(...[...gh,...gr].map(s=>s.id));localStorage.removeItem(GUEST)}
+    else if(ok){const add=gh.filter(s=>!D.h.some(x=>x.id===s.id));const ar=gr.filter(s=>!D.r.some(x=>x.id===s.id));if(add.length||ar.length){D.h=tidyHist([...D.h,...add]);D.r=tidyRuns([...D.r,...ar]);if(!D.p.run&&gp.run)D.p.run=gp.run;save(...[...add,...ar].map(s=>s.id))}localStorage.removeItem(GUEST)}}
   return ok}
 export async function signUp(email,password){const r=check(await(await client()).auth.signUp({email,password}));if(!r.session)throw{code:'needs_confirm'};return enter(r.user)}
 export async function signIn(email,password){return enter(check(await(await client()).auth.signInWithPassword({email,password})).user)}

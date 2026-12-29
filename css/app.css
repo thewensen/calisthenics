@@ -68,7 +68,7 @@ label{font-weight:600}.fld{display:grid;gap:6px}
 .err{color:var(--acc);font-weight:600}
 /* tabs */
 nav{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:8px 16px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 34%);pointer-events:none}
-nav div{pointer-events:auto;max-width:420px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-radius:26px;padding:6px;box-shadow:0 6px 24px #0003,0 0 0 1px var(--line)}
+nav div{pointer-events:auto;max-width:420px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-radius:26px;padding:6px;box-shadow:0 6px 24px #0003,0 0 0 1px var(--line)}
 nav a{display:grid;justify-items:center;gap:2px;padding:7px 0 5px;border-radius:20px;text-decoration:none;font-size:13px;font-weight:600;color:var(--soft)}nav a[aria-current]{color:var(--ink);background:var(--raise)}
 /* workout */
 .play{position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto}
@@ -105,4 +105,10 @@ body:has(#play:not([hidden])) #toast{inset:calc(12px + env(safe-area-inset-top))
 .card:has(.men)>.chips{margin:0;padding:2px;gap:4px}.card:has(.men) .chip{flex:1 0 auto;padding:0 10px;text-align:center}
 @media(max-width:350px){.card:has(.men) .chip{padding:0 6px;font-size:14px}}
 .wu{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}.wu>.link{margin-top:4px}
-.vids{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.vids{display:flex}
+/* run */
+.runit{padding:14px 18px 14px 14px}
+.wks{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.wks .chip{padding:0;text-align:center}
+#unlock{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:linear-gradient(90deg,var(--acc) 50%,var(--ink) 50%) 100%/200% 100%}#unlock.held{background-position:0;transition:background-position .9s linear}
+.play .chips{margin:0;padding:2px}
+.rt .big{font-size:clamp(48px,16vw,66px)}.play .hero .art{color:inherit}

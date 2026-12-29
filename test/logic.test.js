@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,REST,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
-import {videos} from '../js/creators.js';
+import * as R from '../js/run.js';
 import {warmup} from '../js/warmup.js';
 import {M,WORKS,works,recent,upcoming,shade,bodyMap} from '../js/muscles.js';
-const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[]});
+const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[],r:[]});
 test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
   for(const p in PLAN)for(const d of PLAN[p][1])for(const k of d)assert.ok((S[k]||F[k]||X[k])&&FIG[k]&&HOW[k])});
 test('holds are dosed at about 65% of best',()=>{const D=fresh();D.p.steps.lsit=3;D.p.best['lsit:3']=8;assert.equal(L.rx(D,'lsit',N).t,5)});
@@ -12,7 +12,7 @@ test('hitting every set adds one next time, up to the pass mark and no further',
 test('week 4 halves the sets',()=>{const D=fresh();assert.equal(L.rx(D,'muscleup',N).sets,4);assert.equal(L.rx(D,'muscleup',N+22*864e5).sets,2)});
 test('finishing records the session, bests and next day',()=>{const D=fresh();D.p.base.pull=9;D.p.draft={ph:'1',d:0,at:N-18e5,log:{pull:[6,10],lsit:[null,20]},tick:{},done:[]};const r=L.finish(D,N);assert.equal(D.h.length,1);assert.equal(r.rec.min,30);assert.equal(D.p.base.pull,10);assert.equal(D.p.best['lsit:0'],20);assert.equal(D.p.next,1);assert.equal(D.p.draft,null)});
 test('moving up mid-session keeps the logged sets',()=>{const D=fresh();D.p.draft={ph:'2a',d:0,at:N,log:{muscleup:[5]},tick:{},done:[]};L.moveUp(D,'muscleup',N);assert.equal(L.idx(D,'muscleup'),1);assert.equal(L.countSets(D.p.draft),1);L.finish(D,N);assert.equal(D.h[0].items[0].step,0)});
-test('a backup survives the round trip and junk is cleaned',()=>{const D=fresh();D.p.steps.pistol=2;D.h=[{id:'s1',at:N,ph:'1',d:0,min:5,items:[{k:'pull',step:0,unit:'reps',t:5,n:4,sets:[5]}]}];assert.deepEqual(L.parse('https://x/#import='+L.encode(L.pull(D))),{p:L.tidy(D.p),h:D.h});
+test('a backup survives the round trip and junk is cleaned',()=>{const D=fresh();D.p.steps.pistol=2;D.h=[{id:'s1',at:N,ph:'1',d:0,min:5,items:[{k:'pull',step:0,unit:'reps',t:5,n:4,sets:[5]}]}];assert.deepEqual(L.parse('https://x/#import='+L.encode(L.pull(D))),{p:L.tidy(D.p),h:D.h,r:[]});
   const x=L.parse(JSON.stringify({app:'calisthenics-trainer',p:{phase:'<b>',steps:{pistol:'<img>'}},h:[{id:'<x>',at:1,ph:'1'},{id:'ok',at:5,ph:'1',items:[{k:'nope'}]}]}));assert.equal(x.p.phase,'1');assert.equal(x.p.steps.pistol,0);assert.equal(x.h.length,1);assert.equal(x.h[0].items.length,0);assert.throws(()=>L.parse('{"a":1}'))});
 test('the old app profile loads unchanged',()=>{const o={base:{dip:8,pull:9,push:18},best:{},block:N,draft:null,next:0,phase:'1',steps:{backlever:1,pistol:2},v:1},p=L.tidy(o);assert.equal(p.steps.pistol,2);assert.equal(p.base.push,18);assert.equal(p.block,N)});
 test('streak counts back from this week or last',()=>{const D=fresh();const s=(i,d)=>({id:'x'+i,at:N-d*864e5,items:[]});D.h=[s(1,7),s(2,14)];assert.equal(L.streak(D,N),2);D.h.unshift(s(0,0));assert.equal(L.streak(D,N),3)});
@@ -79,19 +79,15 @@ test('training an easier step than the current one passes nothing',()=>{const D=
 test('catching up counts the latest session once',()=>{const it=(k,step,sets)=>({k,step,unit:'s',t:1,n:1,sets}),D=fresh();D.h=[{id:'b',at:N,ph:'1',d:0,items:[it('lsit',0,[30,32])]},{id:'a',at:N-9e8,ph:'1',d:0,items:[it('lsit',0,[10]),it('handstand',0,[30])]}];
   assert.deepEqual(L.catchUp(D).map(x=>x.k),['lsit','handstand']);assert.equal(L.idx(D,'lsit'),1);assert.equal(L.tidy(D.p).auto,1);const E=fresh();E.h=[{id:'b',at:N,ph:'1',d:0,items:[it('lsit',0,[12])]},D.h[1]];E.h[1].items=[it('lsit',0,[30])];assert.deepEqual(L.catchUp(E),[])});
 
-test('a favorite creator is searched first and everyone stays one tap away',()=>{
-  const q='tuck planche tutorial',get=u=>new URL(u).searchParams;
-  assert.equal(videos(L.blank(),q).all,null);
-  const yt=videos({fav:'heria',favOn:'yt'},q);
-  assert.equal(get(yt.first.url).get('search_query'),'Chris Heria '+q);assert.equal(get(yt.all.url).get('search_query'),q);
-  assert.match(get(videos({fav:'heria',favOn:'ig'},q).first.url).get('q'),/^site:instagram\.com .*chrisheria.*tuck planche/);
-});
-test('the favorite survives saving, and unknown values are dropped',()=>{
-  assert.equal(L.tidy({fav:'heria',favOn:'ig'}).fav,'heria');assert.equal(L.tidy({fav:'heria',favOn:'ig'}).favOn,'ig');
-  assert.equal(L.tidy({fav:'toString',favOn:'x'}).fav,null);assert.equal(L.tidy({}).favOn,'yt');
-  assert.equal(L.merge({p:L.tidy({fav:'cali'}),h:[]},{p:L.tidy({}),h:[]}).p.fav,'cali');
-});
-test('a creator without a confirmed Instagram is searched on YouTube',()=>{
-  const u=new URL(videos({fav:'rep',favOn:'ig'},'planche').first.url);assert.equal(u.hostname,'www.youtube.com');assert.equal(u.searchParams.get('search_query'),'The Rep Theory planche');
-  assert.match(new URL(videos({fav:'lin',favOn:'yt'},'planche').first.url).searchParams.get('q'),/^site:instagram\.com "peter\.c\.lin" planche$/);
-});
+const go=(i,id='c25k')=>{const D=fresh();R.pick(D,id,i);R.start(D,N);return D},M1=6e4;
+test('week 7 is 5 min walk, 3 x 7 min with 2 min walks between, 5 min walk',()=>{assert.deepEqual(R.parts(R.flat('c25k')[18]).map(p=>[p.k,p.len/60]),[['warm',5],['run',7],['walk',2],['run',7],['walk',2],['run',7],['cool',5]]);assert.equal(R.total(R.flat('c25k')[18]),35);assert.equal(R.describe(R.flat('c25k')[18]),'3 × 7 min run, 2 min walk between')});
+test('every program has three runs a week and running time never jumps by more than half',()=>{for(const id in R.PROGRAMS){const w=R.PROGRAMS[id].weeks.map(x=>{assert.equal(x.length,3);return x.reduce((n,s)=>n+R.parts(s,s.km===10?4200:2100).filter(p=>['run','fast'].includes(p.k)).reduce((a,p)=>a+p.len,0),0)});for(let i=1;i<w.length;i++)assert.ok(w[i]<=w[i-1]*1.5,id+i)}});
+test('the clock finds the right part, pauses, and survives a save',()=>{const D=go(18);assert.equal(R.where(D,N+4*M1).ps[R.where(D,N+4*M1).j].k,'warm');assert.equal(R.where(D,N+13*M1).j,2);R.pause(D,N+6*M1);assert.equal(R.where(D,N+60*M1).left,360);D.p=L.tidy(D.p);R.resume(D,N+60*M1);assert.equal(R.where(D,N+61*M1).left,300)});
+test('a full run moves the program on, and too hard repeats it',()=>{const D=go(18),x=R.finish(D,N+35*M1);assert.equal(x.sec,1260);assert.equal(x.min,35);assert.ok(x.ok);assert.equal(D.p.run.i,19);R.feel(D,x,'hard');assert.equal(D.p.run.i,18);R.feel(D,x,'good');assert.equal(D.p.run.i,19);assert.deepEqual(L.tidyHist(D.r),[]);assert.deepEqual(R.tidyRuns([...D.h,...D.r]),D.r)});
+test('stopping early or skipping the running keeps the same run',()=>{let D=go(18);assert.equal(R.finish(D,N+15*M1).ok,false);assert.equal(D.p.run.i,18);D=go(18);R.skip(D,N+M1);assert.equal(R.where(D,N+M1).j,1);R.skip(D,N+2*M1);const x=R.finish(D,N+2*M1+30*M1);assert.equal(x.ok,false);assert.equal(x.sec,60+840);D=go(18);assert.equal(R.finish(D,N+3*M1),null);assert.equal(D.r.length,0)});
+test('skipping the warm-up or cool-down still counts',()=>{const D=go(18);R.skip(D,N);const x=R.finish(D,N+25*M1);assert.ok(x.ok);assert.equal(x.min,25)});
+test('the 5 km run ends when the person says so, and finishes the program',()=>{const D=go(29);assert.equal(R.where(D,N+30*M1).left,Infinity);R.skip(D,N+41*M1);assert.equal(R.where(D,N+41*M1).left,300);D.p=L.tidy(D.p);const x=R.finish(D,N+46*M1);assert.ok(x.ok);assert.equal(x.sec,2160);assert.equal(x.km,5);assert.ok(R.finished(D));assert.equal(R.best(D,5),2160);
+  const E=go(29);assert.equal(R.finish(E,N+20*M1).ok,false);assert.ok(!R.finished(E))});
+test('stay at 5K starts over instead of ending',()=>{const D=go(5,'stay');assert.ok(R.finish(D,N+99*M1).ok);assert.equal(D.p.run.i,0)});
+test('runs survive a backup and count in the streak, and junk is dropped',()=>{const D=go(18);R.finish(D,N+35*M1);const x=L.parse(L.encode(L.pull(D)));assert.deepEqual(x.r,D.r);assert.deepEqual(x.p.run,D.p.run);assert.equal(L.streak(D,N+M1),1);assert.equal(L.merge({p:D.p,h:[],r:D.r},{p:L.tidy({}),h:[],r:[]}).r.length,1);
+  assert.equal(R.tidyRun({id:'toString'}),null);assert.equal(L.tidy({run:{id:'c25k',i:999}}).run.i,30);assert.deepEqual(R.tidyRuns([{id:'r1',at:N,run:'nope'},{id:'x1',at:N,run:'c25k'}]),[]);assert.equal(L.tidy({fav:'heria'}).fav,undefined)});

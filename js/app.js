@@ -1,7 +1,7 @@
 import {ITEMS,EXTRA,met} from './gear.js';
 import {S,F,X,PLAN,HOW,AB,KEYS,nameOf,moveOf} from './program.js';
 import * as L from './logic.js';
-import {CREATORS,PLACES,places,videos} from './creators.js';
+import * as R from './run.js';
 import {warmup} from './warmup.js';
 import {drawing,middle} from './figures.js';
 import {M,recent,upcoming,shade,bodyMap} from './muscles.js';
@@ -10,7 +10,7 @@ import {D,user,accounts,state,prefs,savePrefs,save,sync,boot,watch,signUp,signIn
 /* ---------- Small helpers ---------- */
 const $=i=>document.getElementById(i),{num,clone}=L;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-const I={back:'M15 5l-7 7 7 7',x:'M6 6l12 12M18 6L6 18',ok:'M5 12.5l4.5 4.5L19 7.5',go:'M9 5l7 7-7 7',today:'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8',skills:'M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8',progress:'M5 20v-7M12 20V5M19 20v-11',you:'M12 4a4 4 0 100 8 4 4 0 000-8M4 21c1-4 4-6 8-6s7 2 8 6'};
+const I={back:'M15 5l-7 7 7 7',x:'M6 6l12 12M18 6L6 18',ok:'M5 12.5l4.5 4.5L19 7.5',go:'M9 5l7 7-7 7',run:'M12 8a6.5 6.5 0 100 13 6.5 6.5 0 000-13M12 11.5v3.2M10 3h4M12 3v5M17.5 7.5l1.5 1.5',today:'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 100 8 4 4 0 000-8',skills:'M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8',progress:'M5 20v-7M12 20V5M19 20v-11',you:'M12 4a4 4 0 100 8 4 4 0 000-8M4 21c1-4 4-6 8-6s7 2 8 6'};
 const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 const fig=(k,i,done)=>{const f=drawing(k,i,!done&&F[k]&&num(D.p.base[k])<1);return`<svg class="fig" viewBox="0 0 100 82" aria-hidden="true"><path class="gear" d="${f[0]}"/>${f[1]?`<path class="far" d="${f[1]}"/>`:''}<path d="${f[2]}"/><circle class="head" cx="${f[3][0]}" cy="${f[3][1]}" r="7"/></svg>`};
 const U={kg:'kg',s:'s',min:'min',reps:'reps'},dose=r=>r.kind==='bal'?r.t+' min':`${r.sets} × ${r.t}${r.unit==='s'?' s':''}`;
@@ -20,17 +20,17 @@ const same=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
 const btn=(a,t,c='',v='',x='')=>`<button class="btn ${c}" data-a="${a}" data-v="${v}" id="b-${a}${v===''?'':'-'+v}" ${x}>${t}</button>`;
 let tt;function toast(m,b,fn){const t=$('toast');t.textContent='';const s=document.createElement('span');s.textContent=m;t.append(s);
   if(b){const x=document.createElement('button');x.textContent=b;x.onclick=()=>{t.hidden=true;fn()};t.append(x)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,b?7000:4000)}
-const undoable=(msg,fn,...ids)=>{const p=clone(D.p),h=clone(D.h);fn();save(...ids);draw();toast(msg,'Undo',()=>{D.p={...p,u:D.p.u};D.h=h;save(...ids);draw()})};
+const undoable=(msg,fn,...ids)=>{const p=clone(D.p),h=clone(D.h),r=clone(D.r);fn();save(...ids);draw();toast(msg,'Undo',()=>{D.p={...p,u:D.p.u};D.h=h;D.r=r;save(...ids);draw()})};
 
 /* ---------- Navigation ---------- */
-let ob=null,open=null,sheet=null,W=null,first=true;
-const route=()=>{const[a,b]=location.hash.replace(/^#\/?/,'').split('/');return['today','skills','progress','you','skill','workout','account'].includes(a)?[a,b]:['today']};
+let ob=null,open=null,sheet=null,W=null,G=null,first=true;
+const route=()=>{const[a,b]=location.hash.replace(/^#\/?/,'').split('/');return['today','skills','progress','you','skill','workout','account','run','running'].includes(a)?[a,b]:['today']};
 const nav=h=>{location.hash='#/'+h};
 addEventListener('hashchange',()=>{if(incoming())return;open=null;draw(true)});
 
 /* ---------- Today ---------- */
-const ext=(l,cls)=>`<a class="${cls}" href="${esc(l.url)}" target="_blank" rel="noopener">${l.t}</a>`;
-const watchRow=q=>{const v=videos(D.p,q);return`<div class="vids">${ext(v.first,'btn sml inv')}${v.all?ext(v.all,'link'):''}</div>`};
+const youtube=(q,cls,x='')=>`<a class="${cls}" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener"${x}>`;
+const watchRow=q=>`<div class="vids">${youtube(q,'btn sml inv')}Watch on YouTube</a></div>`;
 const cues=(k,i)=>{const key=F[k]&&num(D.p.base[k])<1?k+'0':k,x=HOW[key][S[k]?i:0],c=x[0].split('|'),bad=c.pop();
   return`<ol class="cue">${c.map(t=>`<li>${t}</li>`).join('')}</ol><p><b>Avoid:</b> ${bad}</p>${watchRow(x[1])}`};
 const kit=(k,i)=>{const n=L.needs(D,k,i);return`<p><b>You need:</b> ${n.length?n.map(x=>x.t+(x.home?`. <span class="soft">At home: ${x.home[0].toLowerCase()+x.home.slice(1)}</span>`:'')).join('. '):'no equipment'}.</p>`};
@@ -41,7 +41,7 @@ const sessionKit=ks=>{const m=new Map();for(const k of ks){const i=L.rx(D,k).ste
 const kitRow=ks=>{const l=sessionKit(ks);return`<button class="card row" data-a="kit" id="kit"><span><b>What you’ll need</b><br><span class="soft sm">${l.length?l.map(lead).join(', '):'No equipment'}</span></span>${ico('go')}</button>`};
 /* The warm-up, fitted to the session's exercises. */
 const forUse=x=>x.use.length?`<br><span class="sm">For ${[...new Set(x.use)].join(', ')}</span>`:'';
-const watchBtn=x=>`<a class="link" href="${esc(videos(D.p,x.q).first.url)}" target="_blank" rel="noopener" aria-label="${videos(D.p,x.q).first.t}: ${x.n}">Watch</a>`;
+const watchBtn=x=>`${youtube(x.q,'link',` aria-label="Watch on YouTube: ${x.n}"`)}Watch</a>`;
 const warmRow=()=>{const w=warmup(D);return`<button class="card row" data-a="warmup" id="warmup"><span><b>Warm-up · about ${w.min} min</b><br><span class="soft sm">${w.items.length} drills matched to this session</span></span>${ico('go')}</button>`};
 const cutNote=c=>c.length?`<div class="note"><b>Changed to fit your equipment</b>${c.map(x=>`<span>${x.to?`${nameOf(x.to)} in place of ${nameOf(x.k).toLowerCase()}.`:`${nameOf(x.k)} is left out. It needs: ${x.need[0].toLowerCase()+x.need.slice(1)}.`}</span>`).join('')}</div>`:'';
 const gearList=on=>`<div class="list">${Object.entries(ITEMS).map(([id,[n,d]])=>`<button class="tick" role="checkbox" aria-checked="${on.includes(id)}" data-a="own" data-v="${id}" id="own-${id}"><i>${ico('ok')}</i><span><b>${n}</b><br><span class="soft">${d}</span></span></button>`).join('')}</div>`;
@@ -53,10 +53,10 @@ const figGoal=k=>fig(k,null,true).replace('viewBox="0 0 100 82"',`viewBox="${mid
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),restLine=r=>r.kind==='bal'?'':`Rest ${clock(r.rest)} between sets`;
 const sub=(k,r)=>!S[k]?r.name:`${S[k].n} · Step ${r.step+1}`;
 function today(){const s=L.session(D),{keys,cuts}=L.fit(D,s),live=!!D.p.draft,w=L.week(D),star=lead1(s.ph,s.d,keys),mon=L.monday(Date.now()),sg=L.suggest(D),done=live?L.countSets(s):0,rested=!live&&D.h[0]&&same(D.h[0].at,Date.now());
-  const wk=[...'MTWTFSS'].map((c,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const on=D.h.some(x=>same(x.at,d)),now=same(d,Date.now());return`<li class="${on?'on ':''}${now?'now':''}"${now?' aria-current="date"':''}><span>${c}</span><i>${on?ico('ok'):d.getDate()}</i></li>`}).join('');
+  const wk=[...'MTWTFSS'].map((c,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const on=[...D.h,...D.r].some(x=>same(x.at,d)),now=same(d,Date.now());return`<li class="${on?'on ':''}${now?'now':''}"${now?' aria-current="date"':''}><span>${c}</span><i>${on?ico('ok'):d.getDate()}</i></li>`}).join('');
   return`<div class="app in-v"><header><p class="soft">${day(Date.now())}</p><h1 tabindex="-1">${rested?'Good work today':live?'Pick up where you left off':'Ready to train'}</h1></header>
   <ul class="week" aria-label="This week">${wk}</ul>
-  <section class="hero"><div><p>${PLAN[s.ph][0]} · Week ${w} of 4</p><h2 class="big">Session ${AB[s.d]}</h2></div><div class="art">${figGoal(star)}</div><p class="cap">Main focus: <b>${nameOf(star)}</b></p>${btn('go',live?`Resume · ${done} set${done===1?'':'s'} done`:'Start session')}</section>
+  <section class="hero"><div><p>${PLAN[s.ph][0]} · Week ${w} of 4</p><h2 class="big">Session ${AB[s.d]}</h2></div><div class="art">${figGoal(star)}</div><p class="cap">Main focus: <b>${nameOf(star)}</b></p>${btn('go',live?`Resume · ${done} set${done===1?'':'s'} done`:'Start session')}</section>${runRow()}
   ${rested?'<p class="note">You already trained today. A rest day before the next session helps your joints keep up.</p>':''}
   ${w===4?'<p class="note"><span><b>Lighter week.</b> Half the sets, and stop at the number. At the end, test your best on each skill.</span></p>':''}
   ${sg>D.p.phase&&!live?`<div class="note"><span><b>You’re ready for ${PLAN[sg][0]}.</b> Your numbers meet the targets for it.</span>${btn('phase','Switch plan','sml inv',sg)}</div>`:''}
@@ -78,6 +78,49 @@ function skill(k){const s=S[k],i=L.idx(D,k),own=L.owned(D,k),c=s.st[i],b=D.p.bes
   <section class="sec"><h2>The ladder</h2><ol class="lad">${s.st.map((x,j)=>{const on=open===null?j===i:open===j;return`<li class="${j<i?'d':j===i?'c':''}"><span class="dot">${j<i?ico('ok'):j+1}</span><div class="body"><button class="st" data-a="step" data-v="${j}" id="st-${j}" aria-expanded="${on}"><b>${x[0]}</b><br><span class="soft sm">Pass: ${x[1]}</span></button>${on?`<div class="sec"><div style="width:130px">${fig(k,j)}</div><p><b>Train:</b> ${x[7]}</p>${kit(k,j)}${cues(k,j)}</div>`:''}</div></li>`}).join('')}</ol></section>
   <section class="sec"><h2>Support work</h2><p>${s.sup}</p></section>${i?btn('down','Go back one step','',k):''}</div>`}
 
+/* ---------- Run ---------- */
+const runner='<svg class="fig" viewBox="0 0 100 82" aria-hidden="true"><path class="gear" d="M6 78H94"/><path class="far" d="M55 25L38 29L33 41"/><path d="M55 25L46 46L64 54L57 73M46 46L36 62L17 59M55 25L67 37L79 30"/><circle class="head" cx="62" cy="12" r="7"/></svg>';
+const kmOf=n=>n.toLocaleString(undefined,{maximumFractionDigits:2})+' km',spot=(id,i)=>{const{w,r}=R.at(i);return`Week ${w+1}, run ${r+1}`};
+const runLine=x=>[clock(x.sec)+' running',x.km?kmOf(x.km):''].filter(Boolean).join(' · ');
+const runItem=x=>`<button class="row" data-a="runlog" data-v="${x.id}" id="l-${x.id}"><span><b>${day(x.at)}</b><br><span class="soft sm">Run · ${runLine(x)}</span></span>${ico('go')}</button>`;
+function runRow(){const p=D.p.run,live=p?.live,ran=D.r[0]&&same(D.r[0].at,Date.now());
+  const[t,s]=!p?['Running','Pick a program, from your first run to 10 km']:live?['Resume your run',R.describe(R.spec(D))]:R.finished(D)?[`${R.PROGRAMS[p.id].n} finished`,'Choose what to run next']:ran?['Run done today',`Next: ${R.describe(R.spec(D))}`]:[`Next run · Week ${R.at(p.i).w+1}`,R.describe(R.spec(D))];
+  return`<button class="card it runit" data-a="${live?'runlive':'runtab'}" id="runrow"><span class="th">${runner}</span><span><b>${t}</b><br><span class="soft sm">${s}</span></span>${ico('go')}</button>`}
+const progList=()=>`<div class="sec">${Object.entries(R.PROGRAMS).map(([id,p])=>`<button class="opt" data-a="runprog" data-v="${id}" id="rp-${id}"><b>${p.n}</b><span class="soft sm">${p.d}. ${p.loop?'No end date':p.weeks.length+' weeks'}, 3 runs a week.</span></button>`).join('')}</div>`;
+let wkOpen=null;
+function run(){const p=D.p.run,done=p&&R.finished(D),g=p&&R.PROGRAMS[p.id],km=D.r.reduce((n,x)=>n+x.km,0),tail=D.r.length?`<section class="sec"><h2>Your running</h2><div class="stats"><div><b>${D.r.length}</b><span class="soft sm">run${D.r.length===1?'':'s'}</span></div><div><b>${Math.floor(R.longest(D)/60)}</b><span class="soft sm">longest, min</span></div><div><b>${km?Math.round(km*10)/10:'0'}</b><span class="soft sm">km logged</span></div></div>${[5,10].map(k=>R.best(D,k)?`<p><b>Best ${k} km:</b> ${clock(R.best(D,k))}</p>`:'').join('')}<div class="list">${D.r.slice(0,5).map(runItem).join('')}</div></section>`:'';
+  if(!p||done)return`<div class="app in-v"><header><h1 tabindex="-1">${done?`${g.n} finished`:'Run'}</h1><p class="soft">${done?'Well run. Pick what comes next.':'Pick a program. You can start at the week you’re already on.'}</p></header>${progList()}${tail}</div>`;
+  const s=R.spec(D),{w,r}=R.at(p.live?p.live.i:p.i),m=R.total(s),op=wkOpen??w;
+  return`<div class="app in-v"><header><h1 tabindex="-1">Run</h1></header>
+  <section class="hero"><div><p>${g.n} · Week ${w+1}${g.loop?'':` of ${g.weeks.length}`}</p><h2 class="big">Run ${r+1} of 3</h2></div><div class="art">${runner}</div><p class="cap"><b>${R.describe(s)}</b><br>5 min walk before and after${m?`, ${m} min in all`:''}</p>${btn(p.live?'runlive':'runstart',p.live?'Resume run':'Start run')}</section>
+  <p class="note"><span>${R.tip(s)}<br><span class="soft sm">Best on a day without a strength session. On the same day, do your strength session first.</span></span></p>
+  <section class="sec"><h2>The program</h2><ol class="lad">${g.weeks.map((x,j)=>{const on=op===j;return`<li class="${j<w?'d':j===w?'c':''}"><span class="dot">${j<w?ico('ok'):j+1}</span><div class="body"><button class="st" data-a="rweek" data-v="${j}" id="rw-${j}" aria-expanded="${on}"><b>Week ${j+1}</b><br><span class="soft sm">${[...new Set(x.map(R.describe))].join('; ')}</span></button>${on?`<div class="list">${x.map((y,q)=>{const i=j*3+q;return`<button class="row" data-a="runat" data-v="${i}" id="ra-${i}"><span><b>Run ${q+1}</b><br><span class="soft sm">${R.describe(y)}</span></span>${i<p.i?ico('ok'):i===p.i?'<span class="acc dose">Next</span>':ico('go')}</button>`}).join('')}</div>`:''}</div></li>`}).join('')}</ol>${btn('runpick','Change program')}</section>${tail}</div>`}
+
+/* The guided run. The clock is saved, so a closed or locked phone comes back to the right place. */
+const PART={warm:['Warm-up walk','Walk briskly'],run:['Run','Easy pace, you can still talk'],fast:['Fast','Hard but steady'],easy:['Easy','Walk or jog slowly'],walk:['Walk','Get your breath back'],cool:['Cool-down walk','Slow down and breathe']};
+const hard=k=>k==='run'||k==='fast';
+function enterRun(){G={j:R.where(D).j,lock:false};wake(true)}
+function playRun(){const el=$('play');el.hidden=false;if(G.rec)return void(el.innerHTML=runDone());
+  const{ps,j}=R.where(D);if(j<0)return endRun();const l=D.p.run.live,p=ps[j],s=R.spec(D),nx=ps[j+1],ends=p.len===Infinity,rn=ps.filter(x=>hard(x.k)),at=rn.indexOf(p);
+  el.innerHTML=`<div><div class="bar"><button class="ico" data-a="runstop" id="runstop" aria-label="Pause or end run"${G.lock?' disabled':''}>${ico('x')}</button><div class="seg" style="flex:1" role="img" aria-label="Part ${j+1} of ${ps.length}">${ps.map((_,q)=>`<i class="${q<j?'d':q===j?'c':''}"></i>`).join('')}</div></div>
+  <header><h1 tabindex="-1" style="font-size:40px" class="${hard(p.k)?'acc':''}">${PART[p.k][0]}${at>=0&&rn.length>1?` ${at+1} of ${rn.length}`:''}</h1><p>${PART[p.k][1]}</p></header>
+  <div class="mid"><div class="ring rt">${ring((hard(p.k)?'f':'g')+' t',ends?1:0)}<div class="in"><span class="soft" id="tl"></span><span class="big" id="tv" role="timer"></span><span class="soft">${ends?`of ${p.km} km`:'left'}</span></div></div><p class="effort">${nx?`Then: ${nx.len===Infinity?`run ${nx.km} km`:`${PART[nx.k][0].toLowerCase()}, ${clock(nx.len)}`}`:'Last part'}</p></div>
+  ${G.lock?`<div class="sec"><button class="btn inv" id="unlock">Hold to unlock</button><p class="soft sm" style="text-align:center">Taps are ignored, so the phone is safe in a pocket.</p></div>`:`<div class="sec">${ends?btn('runskip',`I reached ${p.km} km`,'pri'):''}<div class="two">${l.t0?btn('runpause','Pause'):btn('runresume','Resume','pri')}${ends?btn('runlock','Lock taps','inv'):btn('runskip','Skip part')}</div>${ends?'':btn('runlock','Lock taps','inv')}<p class="soft sm" style="text-align:center">Keep this screen open to hear the signals.</p></div>`}</div>`;tickRun()}
+function tickRun(){if(!G||G.rec||!$('tv'))return;const l=D.p.run?.live;if(!l)return;const w=R.where(D);
+  if(w.j!==G.j){const late=w.j<0?0:w.into;G.j=w.j;if(late<5)signal(w.j<0?'end':w.ps[w.j].k);return play()}
+  const p=w.ps[w.j],ends=p.len===Infinity;$('tv').textContent=clock(ends?Math.floor(w.into):Math.ceil(w.left));$('tl').textContent=l.t0?'':'Paused';
+  if(!ends){const f=w.left/p.len;$('arc').style.strokeDashoffset=RND*(1-f);$('arc').style.opacity=1}}
+/* Three beeps to run, one to walk, five at the end. */
+const signal=k=>beep(hard(k)?3:k==='end'?5:1);
+function endRun(){const rec=R.finish(D);if(!rec){save();G=null;wake(false);go('run');return toast('Nothing saved: less than 30 seconds of running')}
+  save(rec.id);G={rec};wake(false);play();$('play').scrollTop=0;$('play').querySelector('h1')?.focus({preventScroll:true})}
+function runDone(){const x=G.rec,p=D.p.run,fin=R.finished(D),km=R.flat(x.run)[x.i].km;
+  return`<div style="grid-template-rows:auto 1fr auto"><section class="hero" style="margin-top:8px"><h1 class="big" tabindex="-1" style="font-size:clamp(40px,12vw,56px)">${fin?`${R.PROGRAMS[x.run].n} finished`:x.ok&&km?`${km} km done`:'Run done'}</h1><div class="art">${runner}</div></section>
+  <div class="sec" style="align-content:start"><div class="stats" style="grid-template-columns:1fr 1fr"><div><b>${clock(x.sec)}</b><span class="soft sm">running</span></div><div><b>${x.min}</b><span class="soft sm">minutes in all</span></div></div>
+  <h2>How did it feel?</h2>${pick('runfeel',[['easy','Easy'],['good','Good'],['hard','Too hard']],x.feel,'How did it feel')}
+  <div class="row"><label for="runkm">Distance in km<br><span class="soft sm" style="font-weight:400">Optional, from your watch or phone</span></label><input class="inp" id="runkm" type="number" inputmode="decimal" min="0" max="200" step="0.01" style="width:110px" value="${x.km||''}"></div>
+  <p class="note" role="status"><span>${fin?'You reached the end of this program. Pick your next one on the Run tab.':p.i===x.i&&!R.PROGRAMS[p.id].loop||p.i===x.i&&(!x.ok||x.feel==='hard')?`<b>Same run again next time.</b> ${x.ok?'Repeat it until it feels manageable.':'Finish all the running parts to move on.'}`:`<b>Next: ${spot(p.id,p.i)}.</b> ${R.describe(R.spec(D))}. Rest a day first.`}</span></p></div>${btn('runclose','Done','pri')}</div>`}
+
 /* ---------- Muscle map ---------- */
 let mapOf=null,muscle=null,mapAll=false;
 const setsOf=n=>`${n} set${n===1?'':'s'}`;
@@ -89,34 +132,31 @@ function muscles(){const wk=recent(D,7),any=l=>Object.values(l).some(m=>m.n),on=
   <p class="said" role="status">${said}</p>${any(l)?`${none.length?`<p class="soft sm">${on==='next'?'Not in this one':'Not trained'}: ${none.join(', ')}.</p>`:''}<button class="link" data-a="mapall" id="mapall" aria-expanded="${mapAll}">${mapAll?'Hide the list':'See every muscle'}</button>${mapAll?`<div class="list">${ids.map(i=>`<button class="row mus" data-a="muscle" data-v="${i}" id="mu-${i}" aria-pressed="${muscle===i}"><span><i class="m${sh[i]}"></i><b>${M[i]}</b></span><span class="dose">${setsOf(l[i].n)}</span></button>`).join('')}</div><p class="soft sm">A muscle that helps gets half a set. Two minutes of balance practice count as one set.</p>`:''}`:''}</section>`}
 
 /* ---------- Progress ---------- */
-function progress(){const w=L.weeks(D),mx=Math.max(3,...w.map(x=>x.n)),st=L.streak(D);
+function progress(){const all=[...D.h,...D.r].sort((a,b)=>b.at-a.at),w=L.weeks(D),mx=Math.max(3,...w.map(x=>x.n)),st=L.streak(D);
   return`<div class="app in-v"><header><h1 tabindex="-1">Progress</h1></header>
-  <div class="stats"><div><b>${D.h.length}</b><span class="soft sm">session${D.h.length===1?'':'s'}</span></div><div><b>${st}</b><span class="soft sm">week streak</span></div><div><b>${L.passed(D)}</b><span class="soft sm">steps passed</span></div></div>
+  <div class="stats"><div><b>${D.h.length+D.r.length}</b><span class="soft sm">workout${D.h.length+D.r.length===1?'':'s'}</span></div><div><b>${st}</b><span class="soft sm">week streak</span></div><div><b>${L.passed(D)}</b><span class="soft sm">steps passed</span></div></div>
   ${muscles()}
-  <section class="card sec"><h2>Sessions per week</h2><div class="bars">${w.map((x,i)=>`<div class="${i===7?'cur':x.n?'has':''}"><i style="height:${Math.max(6,x.n/mx*100)}%">${x.n||''}</i><span>${i===7?'Now':x.from.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})}</span></div>`).join('')}</div></section>
+  <section class="card sec"><h2>Workouts per week</h2><div class="bars">${w.map((x,i)=>`<div class="${i===7?'cur':x.n?'has':''}"><i style="height:${Math.max(6,x.n/mx*100)}%">${x.n||''}</i><span>${i===7?'Now':x.from.toLocaleDateString(undefined,{day:'numeric',month:'numeric'})}</span></div>`).join('')}</div></section>
   ${D.h.some(s=>s.items.some(i=>i.w!=null))?`<section class="sec"><h2>Added weight</h2><div class="list">${Object.keys(X).filter(k=>X[k].w).map(k=>{const a=D.h.flatMap(s=>s.items).filter(i=>i.k===k);return a.length?`<div class="it"><span class="th">${fig(k)}</span><span><b>${X[k].n}</b><br><span class="soft sm">Started at ${a.at(-1).w} kg</span></span><span class="dose">${Math.max(...a.map(i=>i.w))} kg</span></div>`:''}).join('')}</div></section>`:''}
   ${D.p.ms.length?`<section class="sec"><h2>Steps passed</h2><div class="list">${D.p.ms.slice(0,8).map(m=>`<div class="it"><span class="th">${fig(m.k,m.step)}</span><span><b>${S[m.k].st[m.step][0]}</b><br><span class="soft sm">${S[m.k].n}</span></span><span class="soft sm">${new Date(m.at).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span></div>`).join('')}</div></section>`:''}
-  <section class="sec"><h2>Sessions</h2>${D.h.length?`<div class="list">${D.h.slice(0,shown).map(s=>`<button class="row" data-a="log" data-v="${s.id}" id="l-${s.id}"><span><b>${day(s.at)}</b><br><span class="soft sm">${s.items.map(i=>moveOf(i.k,i.step)).filter((n,i,a)=>a.indexOf(n)===i).join(', ')}</span></span>${ico('go')}</button>`).join('')}</div>${D.h.length>shown?btn('more','Show more'):''}`:`<p class="note">Your finished sessions show up here, with every set you logged.</p>`}</section></div>`}
+  <section class="sec"><h2>History</h2>${all.length?`<div class="list">${all.slice(0,shown).map(s=>s.run?runItem(s):`<button class="row" data-a="log" data-v="${s.id}" id="l-${s.id}"><span><b>${day(s.at)}</b><br><span class="soft sm">${s.items.map(i=>moveOf(i.k,i.step)).filter((n,i,a)=>a.indexOf(n)===i).join(', ')}</span></span>${ico('go')}</button>`).join('')}</div>${all.length>shown?btn('more','Show more'):''}`:`<p class="note">Your finished sessions and runs show up here.</p>`}</section></div>`}
 let shown=15;
 
 /* ---------- You ---------- */
 const stepper=(id,label,v,sub='')=>`<div class="row"><label for="${id}">${label}${sub?`<br><span class="soft sm" style="font-weight:400">${sub}</span>`:''}</label><div class="stp"><button data-a="nud" data-v="${id}" data-d="-1" aria-label="Less ${label}">−</button><input id="${id}" type="number" inputmode="numeric" min="0" max="300" value="${v}"><button data-a="nud" data-v="${id}" data-d="1" aria-label="More ${label}">+</button></div></div>`;
 const pick=(a,opts,v,l)=>`<div class="chips" role="group" aria-label="${l}">${opts.map(([x,t])=>`<button class="chip" data-a="${a}" data-v="${x}" id="${a}-${x}" aria-pressed="${String(x)===String(v)}">${t}</button>`).join('')}</div>`;
-const favPlaces=()=>{const c=CREATORS[D.p.fav];if(!c)return'';const l=places(c),ig='<p class="soft sm">Opens a Google search of their Instagram posts.</p>';
-  if(l.length<2)return l[0]==='ig'?ig:'<p class="soft sm">Searches YouTube only.</p>';return pick('favon',Object.entries(PLACES),D.p.favOn,'Where to look')+(D.p.favOn==='ig'?ig:'')};
 function you(){return`<div class="app in-v"><header><h1 tabindex="-1">You</h1></header>
   ${accounts?`<section class="card sec">${user?`<div><h2>Your account</h2><p class="soft" style="overflow-wrap:anywhere">${esc(user.email)}</p></div><p>${state.saved?'Everything is saved to your account.':state.problem?'Saved on this phone. It goes to your account when you’re back online.':'Saving'}</p><div class="two">${btn('signout','Sign out')}${btn('delacc','Delete account')}</div>`:`<div><h2>Keep your training safe</h2><p class="soft">Create an account to use the app on any phone and never lose a session.</p></div>${btn('acct','Create account or sign in','pri')}`}</section>`:''}
   <section class="sec"><h2>Your plan</h2><p class="soft">${D.p.phase===L.suggest(D)?'This plan fits your current level.':`Suggested for your level: ${PLAN[L.suggest(D)][0]}.`}</p><select class="inp" id="phsel" aria-label="Your plan">${Object.entries(PLAN).map(([p,v])=>`<option value="${p}"${p===D.p.phase?' selected':''}>${v[0]}</option>`).join('')}</select></section>
   <section class="sec"><h2>Foundations</h2><p class="soft">Your best strict set. Phase 2 opens when you meet every target.</p><div class="list">${Object.keys(F).map(k=>stepper('base-'+k,F[k].n,num(D.p.base[k]),'Target '+F[k].goal)).join('')}</div></section>
   <section class="sec"><h2>Equipment</h2><div class="list"><button class="row" data-a="gear" id="mygear"><span><b>What I have</b><br><span class="soft sm">${D.p.gear?D.p.gear.map(k=>ITEMS[k][0]).join(', ')||'No equipment':'Not set, so nothing is left out'}</span></span>${ico('go')}</button></div></section>
-  <section class="sec"><h2>How-to videos</h2><p class="soft">Pick who to look for first. “Search everyone” stays next to it.</p><div class="list" role="radiogroup" aria-label="Favorite creator">${[['','No favorite','Search all of YouTube'],...Object.entries(CREATORS).map(([id,c])=>[id,c.n,c.d])].map(([id,n,d])=>`<button class="tick" role="radio" aria-checked="${(D.p.fav||'')===id}" data-a="fav" data-v="${id}" id="fav-${id}"><i>${ico('ok')}</i><span><b>${n}</b><br><span class="soft sm">${d}</span></span></button>`).join('')}</div>${favPlaces()}</section>
   <section class="sec"><h2>Appearance</h2>${pick('theme',[['auto','Match phone'],['light','Light'],['dark','Dark']],prefs.theme,'Appearance')}</section>
   <section class="sec"><h2>Timer sounds</h2>${pick('sound',[[true,'On'],[false,'Off']],prefs.sound,'Timer sounds')}</section>
   <section class="sec"><h2>Training data</h2><div class="list"><button class="row" data-a="retest" id="retest"><b>Retake the level test</b>${ico('go')}</button><button class="row" data-a="block" id="block"><span><b>Restart the 4-week block</b><br><span class="soft sm">You’re in week ${L.week(D)}</span></span>${ico('go')}</button><button class="row" data-a="export" id="export"><b>Download a backup</b>${ico('go')}</button><button class="row" data-a="import" id="import"><b>Bring in a backup or transfer code</b>${ico('go')}</button></div></section>
   <p class="soft sm">Stop and step back a level if a joint hurts, and see a doctor if it persists. This app is general training information, not medical advice.</p></div>`}
 
 /* ---------- Welcome and level test ---------- */
-function welcome(){return`<div class="app in-v" style="min-height:100dvh;padding-bottom:calc(24px + env(safe-area-inset-bottom));grid-template-rows:1fr auto"><section class="hero" style="align-content:space-between"><h1 class="big" tabindex="-1" style="font-size:clamp(34px,11.2vw,56px)">Learn to move your own bodyweight</h1><div class="art" style="width:88%;margin-bottom:0">${fig('planche')}</div><p style="font-size:18px">Ten skills from pistol squat to planche. One clear step at a time.</p></section>
+function welcome(){return`<div class="app in-v" style="min-height:100dvh;padding-bottom:calc(24px + env(safe-area-inset-bottom));grid-template-rows:1fr auto"><section class="hero" style="align-content:space-between"><h1 class="big" tabindex="-1" style="font-size:clamp(34px,11.2vw,56px)">Learn to move your own bodyweight</h1><div class="art" style="width:88%;margin-bottom:0">${fig('planche')}</div><p style="font-size:18px">Ten skills from pistol squat to planche. One clear step at a time, with running programs alongside.</p></section>
   <div class="sec">${btn('begin','Find my level','pri')}${accounts?btn('signin','I have an account'):''}${btn('import','I have a transfer code')}</div></div>`}
 const guess=(k,b)=>({muscleup:b.pull>=5,backlever:b.pull>=5,frontlever:b.pull>=8,onearm:b.pull>=12,planche:b.push>=20}[k]?1:0);
 function level(){const n=KEYS.length+2,i=ob.i,bar=`<div class="bar"><button class="ico" data-a="obback" id="obback" aria-label="Back">${ico('back')}</button><div class="seg" style="flex:1" role="img" aria-label="Part ${Math.min(i+1,n)} of ${n}">${[...Array(n)].map((_,j)=>`<i class="${j<i?'d':j===i?'c':''}"></i>`).join('')}</div></div>`;
@@ -136,7 +176,7 @@ function account(){return`<div class="app in-v"><div class="bar"><button class="
 /* ---------- Workout ---------- */
 let lock=null,audio=null;
 const wake=async on=>{try{if(on&&!lock){lock=await navigator.wakeLock.request('screen');lock.onrelease=()=>{lock=null}}else if(!on){await lock?.release();lock=null}}catch{}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&W)wake(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(W||G))wake(true)});
 /* Opening audio can pause the phone's music, so do it only when a timer may beep, and ask iOS to mix with other apps. */
 const unlock=()=>{if(!prefs.sound)return;try{if(navigator.audioSession)navigator.audioSession.type='ambient';audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}};
 const beep=(n=1)=>{if(!prefs.sound)return;try{for(let i=0;i<n;i++){const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.22;o.frequency.value=i===n-1&&n>1?1040:780;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17)}navigator.vibrate?.(n>1?[90,60,90]:60)}catch{}};
@@ -145,9 +185,9 @@ const logOf=k=>D.p.draft.log[k]||[];
 function enter(){if(!D.p.draft){D.p.draft={ph:D.p.phase,d:D.p.next,at:Date.now(),log:{},tick:{},done:[]};save()}
   const d=D.p.draft,ks=L.keysOf(D,d);let p=0;if(d.tick.warm||L.countSets(d)){p=ks.findIndex(k=>L.nextSet(D,k)>=0)+1||ks.length+1}
   W={p,sel:null,val:null,t:null,asked:new Set(),end:null};wake(true)}
-const R=2*Math.PI*132;
-const ring=(cls,f)=>`<svg class="r" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="132"/><circle id="arc" class="${cls}" cx="150" cy="150" r="132" stroke-dasharray="${R}" stroke-dashoffset="${R*(1-f)}"${f<=0?' style="opacity:0"':''}/></svg>`;
-function play(){const el=$('play');if(!W){el.hidden=true;return}el.hidden=false;
+const RND=2*Math.PI*132;
+const ring=(cls,f)=>`<svg class="r" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="132"/><circle id="arc" class="${cls}" cx="150" cy="150" r="132" stroke-dasharray="${RND}" stroke-dashoffset="${RND*(1-f)}"${f<=0?' style="opacity:0"':''}/></svg>`;
+function play(){const el=$('play');if(G)return playRun();if(!W){el.hidden=true;return}el.hidden=false;
   if(W.end)return void(el.innerHTML=summary());
   const pg=pages(),p=pg[W.p],top=`<div class="bar"><button class="ico" data-a="pause" id="pause" aria-label="Pause or end session">${ico('x')}</button><div class="seg" style="flex:1" role="img" aria-label="Part ${W.p+1} of ${pg.length}">${pg.map((_,j)=>`<i class="${j<W.p?'d':j===W.p?'c':''}"></i>`).join('')}</div></div>`;
   const back=W.p?btn('pg','Back','','-1'):'';
@@ -165,11 +205,11 @@ function play(){const el=$('play');if(!W){el.hidden=true;return}el.hidden=false;
   el.innerHTML=`<div>${top}<header style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center"><div><h1 tabindex="-1" style="font-size:28px">${moveOf(k,r.step)}</h1><p>${sub(k,r)}</p><p class="soft sm">${r.kind==='bal'?r.how+'. ':''}${r.goal}</p><p class="soft sm">${[restLine(r).replace(' between sets',''),kitLine(k,r.step)].filter(Boolean).join(' · ')}</p><button class="link" data-a="info" data-v="${k}" id="how">How to do it</button></div><div class="art">${fig(k,r.step)}</div></header>
   <div class="mid">${r.warn?`<p class="note sm">${r.warn}</p>`:''}${L.passing(D,k)==='yes'?`<p class="note sm"><span><b>You passed this step.</b> ${S[k].st[r.step+1]?`Next time: ${S[k].st[r.step+1][0]}.`:'You own this skill.'}</span></p>`:''}${cur>=0&&!ed&&t?.m!=='rest'?`<p class="effort">${r.effort}</p>`:''}${mid}<div class="sets" aria-label="Sets">${[...Array(n)].map((_,i)=>`<button class="${l[i]!=null?'on ':''}${i===cur&&!t?'sel':''}" data-a="sel" data-v="${i}" id="s-${i}" aria-label="Set ${i+1}: ${l[i]!=null?word(l[i],r.unit)+' done':'to do'}">${l[i]??r.t}</button>`).join('')}</div></div>
   <div class="sec"><div class="two">${foot}</div>${t?'':`<div class="bar">${W.p?'<button class="link soft" data-a="pg" data-v="-1" id="pgb">Previous</button>':''}${cur>=0?'<button class="link soft" data-a="pg" data-v="1" id="pgn">Skip exercise</button>':''}</div>`}</div></div>`;tickT()}
-function tickT(){const t=W?.t;if(!t||!$('tv'))return;const e=(Date.now()-t.t0)/1000,arc=f=>{$('arc').style.strokeDashoffset=R*(1-Math.max(0,Math.min(1,f)));$('arc').style.opacity=f>0?1:0};
+function tickT(){const t=W?.t;if(!t||!$('tv'))return;const e=(Date.now()-t.t0)/1000,arc=f=>{$('arc').style.strokeDashoffset=RND*(1-Math.max(0,Math.min(1,f)));$('arc').style.opacity=f>0?1:0};
   if(t.m==='hold'){const s=Math.floor(e-3);if(s<0){$('tv').textContent=Math.ceil(3-e);$('tl').textContent='Get into position';arc(0)}else{if(!t.a){t.a=1;beep()}$('tv').textContent=s;$('tl').textContent=s>=t.goal?'Target reached':`Hold for ${t.goal} s`;arc((e-3)/t.goal);if(s>=t.goal&&t.a===1){t.a=2;beep(2)}}return}
   const left=Math.ceil(t.len-e);if(left<=0){W.t=null;beep(3);if(t.m==='prac')log(t.k,t.i,Math.round(t.len/60));else play();return}
   $('tv').textContent=clock(left);$('tl').textContent=t.m==='rest'?(t.next||'Rest'):'Balance practice';arc((t.len-e)/t.len)}
-setInterval(tickT,200);
+setInterval(()=>G?tickRun():tickT(),200);
 /* Save a set, start the rest, and move on by itself once the exercise has no sets left. */
 function log(k,i,v){const r=L.rx(D,k),l=logOf(k).slice();while(l.length<i)l.push(null);const was=l[i];l[i]=num(v);D.p.draft.log[k]=l;W.sel=W.val=null;save();
   const to=was==null?L.nextUp(D,k):k,moved=to!==k;
@@ -192,24 +232,30 @@ function drawSheet(){const d=$('dlg');if(!sheet){if(d.open)d.close();return}cons
   if(n==='best'){const x=S[v].st[L.idx(D,v)];h=`<div><h2>Test your best</h2><p class="soft">${x[0]}. One all-out try with clean form, after a warm-up.</p></div><div class="card">${stepper('bestv',x[3]==='s'?'Seconds':'Reps',num(D.p.best[v+':'+L.idx(D,v)]))}</div>`+two(btn('hide','Cancel'),btn('savebest','Save','pri',v))}
   if(n==='pause'){const c=L.countSets(D.p.draft);h=`<div><h2>Leave this session?</h2><p class="soft">${c?`${c} set${c===1?'':'s'} logged. You can come back to it later.`:'Nothing is logged yet.'}</p></div><div class="sec">${btn('hide','Keep training','pri')}${btn('later','Continue later')}${c?btn('finish','Finish now'):''}${btn('discard','Discard session')}</div>`}
   if(n==='log'){const s=D.h.find(x=>x.id===v);if(!s)return hide();h=`<div><h2>${day(s.at)}</h2><p class="soft">Session ${AB[s.d]} · ${PLAN[s.ph][0]}${s.min?` · ${s.min} min`:''}</p></div><div class="list">${s.items.map(i=>`<div class="row"><span><b>${moveOf(i.k,i.step)}</b><br><span class="soft sm">${S[i.k]?`${S[i.k].n} · Step ${i.step+1}`:i.w!=null?i.w+' kg added':''}</span></span><span class="dose">${i.sets.join(' · ')} ${U[i.unit]}</span></div>`).join('')}</div>`+two(btn('dellog','Delete','',v),btn('hide','Close','inv'))}
+  if(n==='runprog'){const g=R.PROGRAMS[v.id],k=g.weeks[v.w];h=`<div><h2>${g.n}</h2><p class="soft">${g.d}.</p></div>${g.loop?'':`<h3>Which week are you on?</h3><div class="wks" role="group" aria-label="Week">${g.weeks.map((_,j)=>`<button class="chip" data-a="runwk" data-v="${j}" id="wk-${j}" aria-pressed="${j===v.w}" aria-label="Week ${j+1}">${j+1}</button>`).join('')}</div>`}<div class="card list">${k.map((y,q)=>`<div style="padding:10px 0"><b>Run ${q+1}</b><br><span class="soft">${R.describe(y)}</span></div>`).join('')}</div><p class="soft sm">Every run also has a 5 min walk before and after.</p>`+two(btn('hide','Cancel'),btn('runset',g.loop?'Start':`Start at week ${v.w+1}`,'pri'))}
+  if(n==='runpick')h=`<h2>Change program</h2>${progList()}`+btn('hide','Cancel');
+  if(n==='runat'){const y=R.spec(D,+v),m=R.total(y);h=`<div><h2>${spot(D.p.run.id,+v)}</h2><p>${R.describe(y)}${m?`. ${m} min in all, with the walks before and after`:''}.</p></div><p class="soft">${R.tip(y)}</p>`+(+v===D.p.run.i||D.p.run.live?btn('hide','Close','inv'):two(btn('hide','Close'),btn('runjump','Make this next','pri',v)))}
+  if(n==='runstop')h=`<div><h2>Run paused</h2><p class="soft">${clock(R.tally(D).sec)} of running so far.</p></div><div class="sec">${btn('runback','Keep going','pri')}${btn('runlater','Continue later')}${btn('runend','Finish now')}${btn('rundrop','Discard run')}</div>`;
+  if(n==='runlog'){const x=D.r.find(y=>y.id===v);if(!x)return hide();h=`<div><h2>${day(x.at)}</h2><p class="soft">${R.PROGRAMS[x.run].n} · ${spot(x.run,x.i)}</p></div><div class="list">${[['Planned',R.describe(R.flat(x.run)[x.i])],['Time running',clock(x.sec)],['Time in all',x.min+' min'],x.km?['Distance',kmOf(x.km)]:0,x.feel?['Felt',{easy:'Easy',good:'Good',hard:'Too hard'}[x.feel]]:0].filter(Boolean).map(([a,b])=>`<div class="row"><b>${a}</b><span style="text-align:right">${b}</span></div>`).join('')}</div>`+two(btn('rundel','Delete','',v),btn('hide','Close','inv'))}
   if(n==='import')h=`<div><h2>Bring in your training</h2><p class="soft">Paste a transfer code, or choose a backup file.</p></div><textarea class="inp" id="code" rows="4" style="padding:14px 16px" aria-label="Transfer code" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><p class="err" id="imerr" role="alert" hidden></p>${btn('usecode','Continue','pri')}<label class="btn" for="file">Choose a backup file</label><input id="file" type="file" accept=".json,application/json" style="position:absolute;opacity:0;pointer-events:none">`+btn('hide','Cancel');
-  if(n==='confirm'){const x=v;h=`<div><h2>Use this training?</h2><p>${x.h.length} session${x.h.length===1?'':'s'}, ${L.passed(x)} steps passed, ${PLAN[x.p.phase][0]}.</p>${D.set?'<p class="soft">Your current level is replaced. Your logged sessions are kept.</p>':''}</div>`+two(btn('hide','Cancel'),btn('doimport','Use it','pri'))}
+  if(n==='confirm'){const x=v;h=`<div><h2>Use this training?</h2><p>${x.h.length} session${x.h.length===1?'':'s'}, ${x.r.length?x.r.length+` run${x.r.length===1?'':'s'}, `:''}${L.passed(x)} steps passed, ${PLAN[x.p.phase][0]}.</p>${D.set?'<p class="soft">Your current level is replaced. Your logged sessions are kept.</p>':''}</div>`+two(btn('hide','Cancel'),btn('doimport','Use it','pri'))}
   if(n==='delacc')h=`<div><h2>Delete your account?</h2><p>This removes your sign-in and every saved session for good. Download a backup first if you want a copy.</p></div>`+two(btn('hide','Keep it'),btn('reallydel','Delete','pri'));
   if(n==='newpw')h=`<div><h2>Choose a new password</h2></div><div class="fld"><label for="npw">New password</label><input class="inp" id="npw" type="password" autocomplete="new-password" minlength="8"></div><p class="err" id="nperr" role="alert" hidden></p>${btn('setpw','Save password','pri')}`;
   $('sheet').innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0}
 $('dlg').addEventListener('close',()=>{sheet=null});$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))hide()});
 
 /* ---------- Drawing ---------- */
-const TABS=[['today','Today'],['skills','Skills'],['progress','Progress'],['you','You']];
+const TABS=[['today','Today'],['skills','Skills'],['run','Run'],['progress','Progress'],['you','You']];
 function draw(moved=false){const[r,a]=route(),f=document.activeElement?.id,y=scrollY;let h,tabs=true;
   if(r==='workout'&&D.set&&!ob){if(!W)enter()}else if(W){W=null;wake(false)}
+  if(r==='running'&&D.set&&!ob&&(D.p.run?.live||G?.rec)){if(!G)enterRun()}else if(G){G=null;wake(false)}
   if(r==='account'&&accounts&&!user){if($('acform')&&!moved)return;h=account();tabs=false}
   else if(ob){h=level();tabs=false}else if(!D.set){h=welcome();tabs=false}
-  else h=r==='skills'?skills():r==='skill'&&S[a]?skill(a):r==='progress'?progress():r==='you'?you():today();
-  $('app').innerHTML=h;$('app').inert=!!W;if(!moved)$('app').firstElementChild.classList.remove('in-v');
-  $('nav').hidden=!tabs||!!W;$('nav').innerHTML=`<div>${TABS.map(([v,t])=>`<a href="#/${v}"${r===v||v==='skills'&&r==='skill'?' aria-current="page"':''}>${ico(v)}${t}</a>`).join('')}</div>`;
-  play();document.body.style.overflow=W?'hidden':'';
-  if(moved){scrollTo(0,0);if(!first)(W?$('play'):$('app')).querySelector('h1')?.focus({preventScroll:true})}else{scrollTo(0,y);if(f)$(f)?.focus({preventScroll:true})}first=false}
+  else h=r==='skills'?skills():r==='skill'&&S[a]?skill(a):r==='progress'?progress():r==='you'?you():r==='run'||r==='running'?run():today();
+  $('app').innerHTML=h;$('app').inert=!!(W||G);if(!moved)$('app').firstElementChild.classList.remove('in-v');
+  $('nav').hidden=!tabs||!!(W||G);$('nav').innerHTML=`<div>${TABS.map(([v,t])=>`<a href="#/${v}"${r===v||v==='skills'&&r==='skill'?' aria-current="page"':''}>${ico(v)}${t}</a>`).join('')}</div>`;
+  play();document.body.style.overflow=W||G?'hidden':'';
+  if(moved){scrollTo(0,0);if(!first)(W||G?$('play'):$('app')).querySelector('h1')?.focus({preventScroll:true})}else{scrollTo(0,y);if(f)$(f)?.focus({preventScroll:true})}first=false}
 const theme=()=>{if(prefs.theme==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=prefs.theme};
 const go=(h)=>{if(location.hash==='#/'+h)draw(true);else nav(h)};
 const wipe=()=>{D.p.draft=null;W=null;wake(false)};
@@ -225,11 +271,10 @@ up(v){hide();const o=L.idx(D,v);if(W&&pages()[W.p]===v){W.sel=W.val=W.t=null}und
 down(v){undoable('Moved back one step',()=>L.moveDown(D,v));open=null;draw()},
 more(){shown+=30;draw()},map(v){mapOf=v;draw()},muscle(v){muscle=muscle===v?null:v;draw()},mapall(){mapAll=!mapAll;draw()},log(v){show('log',v)},dellog(v){hide();undoable('Session deleted',()=>{D.h=D.h.filter(s=>s.id!==v)},v)},
 nud(v,b){const i=$(v);i.value=Math.max(0,Math.min(300,num(i.value)+ +b.dataset.d));i.dispatchEvent(new Event('change',{bubbles:true}))},
-fav(v){D.p.fav=v||null;save();draw()},favon(v){D.p.favOn=v;save();draw()},
 theme(v){prefs.theme=v;savePrefs();theme();draw()},sound(v){prefs.sound=v==='true';savePrefs();draw();unlock();beep(2)},
 retest(){ob={i:0,steps:clone(D.p.steps),base:clone(D.p.base),gear:[...D.p.gear||[]],again:true};draw(true)},block(){undoable('Back to week 1',()=>{D.p.block=Date.now()})},
 export(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(L.pull(D))],{type:'application/json'}));const d=new Date();a.download=`calisthenics-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)},
-import(){show('import')},usecode(){take($('code').value)},doimport(){const x=sheet[1];hide();Object.assign(D,L.merge(D,x));ob=null;save(...D.h.map(s=>s.id));go('today');draw(true);toast('Your training is in');if(!user)catchUp()},
+import(){show('import')},usecode(){take($('code').value)},doimport(){const x=sheet[1];hide();Object.assign(D,L.merge(D,x));ob=null;save(...[...D.h,...D.r].map(s=>s.id));go('today');draw(true);toast('Your training is in');if(!user)catchUp()},
 begin(){ob={i:0,steps:{},base:{pull:0,dip:0,push:0},gear:[]};draw(true)},
 obgear(){ob.i++;draw(true)},gear(){show('gear',[...D.p.gear||[]])},kit(){show('kit')},warmup(){show('warmup')},savegear(){D.p.gear=Object.keys(ITEMS).filter(k=>sheet[1].includes(k));save();hide();draw();play();toast('Your sessions now fit your equipment')},
 own(v){const l=ob?ob.gear:sheet[1],i=l.indexOf(v);i<0?l.push(v):l.splice(i,1);const on=i<0;$('own-'+v).setAttribute('aria-checked',on);if(ob)$('b-obgear').textContent=l.length?'Continue':'I have no equipment'},
@@ -241,6 +286,16 @@ async forgot(){const e=$('email').value.trim();if(!e)return fail('acerr','Enter 
 async setpw(v,b){const p=$('npw').value;if(p.length<8)return fail('nperr','Use at least 8 characters.');b.disabled=true;try{await newPassword(p);hide();draw(true);toast('Password changed')}catch(x){fail('nperr',message(x));b.disabled=false}},
 async signout(v,b){b.disabled=true;try{await signOut();go('today');draw(true)}catch(x){b.disabled=false;toast(message(x))}},
 delacc(){show('delacc')},async reallydel(v,b){b.disabled=true;try{await deleteAccount();hide();go('today');draw(true);toast('Account deleted')}catch(x){b.disabled=false;toast(message(x));hide()}},
+/* run */
+runtab(){nav('run')},runlive(){nav('running')},runprog(v){show('runprog',{id:v,w:0})},runwk(v){sheet[1].w=+v;drawSheet();$('wk-'+v)?.focus()},runpick(){show('runpick')},
+runset(){const{id,w}=sheet[1];hide();wkOpen=null;const f=()=>R.pick(D,id,w*3);if(D.p.run)undoable('Program changed',f);else{f();save();draw()}scrollTo(0,0)},
+rweek(v){const w=R.at(D.p.run.live?.i??D.p.run.i).w;wkOpen=(wkOpen??w)===+v?-1:+v;draw()},runat(v){show('runat',v)},runjump(v){hide();wkOpen=null;undoable('Next run changed',()=>{D.p.run.i=+v})},
+runstart(){$('toast').hidden=true;R.start(D);save();nav('running')},runpause(){R.pause(D);save();play()},runresume(){R.resume(D);save();play()},
+runskip(){R.skip(D);save();tickRun()},runlock(){G.lock=true;play();$('unlock').focus()},
+runstop(){R.pause(D);save();play();show('runstop')},runback(){hide();R.resume(D);save();play()},runlater(){hide();go('run')},runend(){hide();endRun()},
+rundrop(){hide();undoable('Run discarded',()=>{D.p.run.live=null;G=null;wake(false)});go('run')},
+runfeel(v){keepKm();R.feel(D,G.rec,v);save(G.rec.id);play();$('runfeel-'+v)?.focus()},runclose(){keepKm();save(G.rec.id);go('run')},
+runlog(v){show('runlog',v)},rundel(v){hide();undoable('Run deleted',()=>{D.r=D.r.filter(s=>s.id!==v)},v)},
 /* workout */
 pause(){show('pause')},later(){hide();go('today')},discard(){hide();undoable('Session discarded',wipe);go('today')},
 passed(v){hide();D.p.draft.tick['up-'+v]=true;save();play()},
@@ -257,8 +312,15 @@ prac(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'prac',k,i:W.sel??L.nextSet(D,k),
 stop(){const t=W.t,e=(Date.now()-t.t0)/1000;W.t=null;if(t.m==='hold'&&e>=4)log(t.k,t.i,Math.floor(e-3));else if(t.m==='prac'&&e>=30)log(t.k,t.i,Math.max(1,Math.round(e/60)));else play()},
 skip(){W.t=null;play()},plus(){W.t.len+=30;play()},
 finish(){hide();const r=L.finish(D);if(!r)return;save(r.rec.id);W.t=null;W.end=r;play();$('play').scrollTop=0},close(){go('today')}};
+/* Read from the live list: a sync can replace it while the summary is open. */
+const keepKm=()=>{const x=D.r.find(y=>y.id===G.rec.id);if(x)G.rec=x;G.rec.km=Math.round(Math.max(0,Math.min(200,Number(String($('runkm').value).replace(',','.'))||0))*100)/100};
+let holdT;const letGo=()=>{clearTimeout(holdT);$('unlock')?.classList.remove('held')},free=()=>{if(G?.lock){G.lock=false;play()}};
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('#unlock');if(b){b.classList.add('held');holdT=setTimeout(free,900)}});
+for(const t of['pointerup','pointercancel'])document.addEventListener(t,letGo);
+document.addEventListener('contextmenu',e=>{if(e.target.closest('#unlock'))e.preventDefault()});
+document.addEventListener('click',e=>{if(e.target.closest('#unlock')&&e.detail===0)free()});
 const fail=(id,m)=>{const e=$(id);if(e){e.textContent=m;e.hidden=false}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(W)unlock();A[b.dataset.a](b.dataset.v,b)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(W||G||b.dataset.a==='runstart')unlock();A[b.dataset.a](b.dataset.v,b)});
 document.addEventListener('change',e=>{const t=e.target;if(t.id==='phsel')undoable('Plan changed',()=>{D.p.phase=t.value;D.p.next=0;D.p.draft=null;D.p.block=Date.now()});
   else if(t.id.startsWith('base-')){readBase('base-',D.p.base);save()}else if(t.id.startsWith('ob-'))readBase('ob-',ob.base);else if(t.id==='file'&&t.files[0])t.files[0].text().then(take)});
 document.addEventListener('submit',async e=>{e.preventDefault();const b=$('acgo'),email=$('email').value.trim(),pw=$('pw').value;$('acerr').hidden=true;b.disabled=true;b.textContent='One moment';
@@ -268,11 +330,11 @@ function take(text){try{show('confirm',L.parse(text))}catch{fail('imerr','That i
 function incoming(){if(!location.hash.startsWith('#import='))return false;const h=location.hash;history.replaceState(null,'',location.pathname+'#/today');draw(true);try{show('confirm',L.parse(h))}catch{toast('That transfer link is damaged. Copy it again.')}return true}
 
 /* Count passes from before the app moved people up by itself. Signed in, wait for a clean sync so newer training is never overwritten. */
-function catchUp(){if(!D.set||ob||W||D.p.draft||D.p.auto||user&&(state.problem||!state.saved))return;D.p.auto=1;let n;const p=clone(D);n=L.catchUp(p);if(!n.length)return save();
+function catchUp(){if(!D.set||ob||W||G||D.p.draft||D.p.auto||user&&(state.problem||!state.saved))return;D.p.auto=1;let n;const p=clone(D);n=L.catchUp(p);if(!n.length)return save();
   undoable(n.length===1?`You passed ${S[n[0].k].st[n[0].step][0]}. Moved up.`:`Moved up in ${n.length} skills: ${n.map(x=>S[x.k].n).join(', ')}`,()=>{D.p=p.p})}
 
 /* ---------- Start ---------- */
 theme();watch(w=>{if(w==='recovery')return show('newpw');if(w==='expired'){mode='in';return toast('Please sign in again to keep saving','Sign in',async()=>{try{await signOut()}catch{}go('account')})}
-  if(w==='status'){catchUp();if(route()[0]==='you'&&!ob&&!sheet)draw();return}if(W?.end||document.activeElement?.closest?.('form'))return;if(W&&!D.p.draft)return go('today');draw();if(w==='data')catchUp()});
+  if(w==='status'){catchUp();if(route()[0]==='you'&&!ob&&!sheet)draw();return}if(W?.end||G?.rec||document.activeElement?.closest?.('form'))return;if(W&&!D.p.draft)return go('today');if(G&&!D.p.run?.live)return go('run');draw();if(w==='data')catchUp()});
 await boot();if(!incoming())draw(true);if(!user)catchUp();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');

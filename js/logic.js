@@ -1,11 +1,11 @@
 /* Pure training logic. D = {p: profile, h: history, newest first}. No DOM, no storage. */
 import {S,F,X,PLAN,KEYS,REST,ALSO} from './program.js';
-import {CREATORS,PLACES} from './creators.js';
+import {tidyRun,tidyRuns} from './run.js';
 import {ITEMS,GEAR,INSTEAD,can,met,word} from './gear.js';
 const DAY=864e5;
 export const num=v=>Math.max(0,Math.min(9999,Math.round(Number(v)||0)));
 export const clone=o=>JSON.parse(JSON.stringify(o));
-export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0,fav:null,favOn:'yt'});
+export const blank=(now=Date.now())=>({v:1,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0,run:null});
 
 export const kg=v=>Math.max(0,Math.min(200,Math.round((Number(v)||0)*4)/4));
 const nums=a=>(Array.isArray(a)?a:[]).slice(0,60).map(v=>v==null?null:num(v));
@@ -19,7 +19,7 @@ export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};
   for(const k in F)p.base[k]=num(d.base?.[k]);
   for(const k in p.w)if(d.w?.[k]!=null)p.w[k]=kg(d.w[k]);
   if(Array.isArray(d.gear))p.gear=Object.keys(ITEMS).filter(k=>d.gear.includes(k));
-  if(Object.hasOwn(CREATORS,d.fav))p.fav=d.fav;if(Object.hasOwn(PLACES,d.favOn))p.favOn=d.favOn;
+  p.run=tidyRun(d.run);
   if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.auto=d.auto?1:0;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
   p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[num(m.step)]&&stamp(m.at)).map(m=>({k:m.k,step:num(m.step),at:stamp(m.at)}));
   const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:(Array.isArray(r.done)?r.done:[]).filter(known).map(item)};
@@ -141,15 +141,17 @@ export function finish(D,now=Date.now()){const d=D.p.draft;if(!d)return null;
   D.h=[rec,...D.h];D.p.next=(d.d+1)%3;D.p.draft=null;return{rec,prs,ups:promote(D,items,k=>d.tick['up-'+k],now)}}
 
 export const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
-export function weeks(D,n=8,now=Date.now()){const m=monday(now);return[...Array(n)].map((_,i)=>{const a=new Date(m);a.setDate(a.getDate()-7*(n-1-i));return{from:a,n:D.h.filter(s=>monday(s.at).getTime()===a.getTime()).length}})}
+/* Sessions and runs both count. */
+export function weeks(D,n=8,now=Date.now()){const m=monday(now),all=[...D.h,...(D.r||[])];return[...Array(n)].map((_,i)=>{const a=new Date(m);a.setDate(a.getDate()-7*(n-1-i));return{from:a,n:all.filter(s=>monday(s.at).getTime()===a.getTime()).length}})}
 /* Weeks in a row with a session. The current week only counts once you train. */
 export function streak(D,now=Date.now()){const w=weeks(D,104,now).reverse();let i=w[0].n?0:1,c=0;while(w[i++]?.n)c++;return c}
 
 /* Backup and transfer code: base64url JSON. */
-export const pull=D=>({app:'calisthenics-trainer',v:1,p:D.p,h:D.h});
+export const pull=D=>({app:'calisthenics-trainer',v:1,p:D.p,h:D.h,r:D.r||[]});
 export const encode=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 export function parse(text){let t=String(text).trim();const m=t.match(/#import=([\w-]+)/);if(m)t=m[1];
   const o=JSON.parse(t.startsWith('{')?t:new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
   if(o?.app!=='calisthenics-trainer'||!o.p)throw new Error('Not a Calisthenics trainer backup');
-  return{p:tidy(o.p),h:tidyHist(o.h)}}
-export const merge=(D,x)=>({p:{...x.p,gear:x.p.gear||D.p?.gear||null,...(x.p.fav||!D.p?.fav?{}:{fav:D.p.fav,favOn:D.p.favOn})},h:[...x.h,...D.h.filter(s=>!x.h.some(y=>y.id===s.id))].sort((a,b)=>b.at-a.at)});
+  return{p:tidy(o.p),h:tidyHist(o.h),r:tidyRuns(o.r)}}
+const join=(a,b)=>[...a,...b.filter(s=>!a.some(y=>y.id===s.id))].sort((x,y)=>y.at-x.at);
+export const merge=(D,x)=>({p:{...x.p,gear:x.p.gear||D.p?.gear||null,run:x.p.run||D.p?.run||null},h:join(x.h,D.h),r:join(x.r||[],D.r||[])});
