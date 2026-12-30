@@ -15,9 +15,10 @@ behind:['Behind-the-back reach','3 × 10 s',50,'Sit with your hands on the floor
 ankle:['Ankle rocks','10 per side',50,'Kneel on one knee with your front foot flat. Push that knee past your toes without lifting your heel.','knee to wall ankle mobility'],
 bridge:['Glute bridges','10 reps',40,'Lie on your back with your knees bent. Lift your hips, squeeze for a second and lower.','glute bridge form'],
 swing:['Leg swings','10 per leg',45,'Hold a wall and swing one straight leg forward and back. Start small and stay relaxed.','front to back leg swings warm up'],
+pulses:['Easy pike pulses','10 reps',40,'Sit with straight legs. Reach towards your toes and come back up, a little further each time. No long holds yet.','seated pike pulses warm up'],
 hollow:['Hollow body hold','2 × 15 s',50,'Lie on your back, press your lower back into the floor and lift your shoulders and legs. Bend your knees if your back lifts.','hollow body hold tutorial'],
 side:['Side plank','15 s per side',40,'Prop yourself on one forearm in a straight line from head to feet.','side plank form']};
-const PREP={handstand:['wrist','slide'],hspu:['wrist','slide','push'],planche:['wrist','push','hollow'],push:['wrist','push'],lsit:['shrug','swing','hollow'],
+const PREP={handstand:['wrist','slide'],hspu:['wrist','slide','push'],planche:['wrist','push','hollow'],push:['wrist','push'],lsit:['shrug','swing','pulses','hollow'],
   dip:['shrug','behind'],wdip:['shrug','behind'],pull:['scap'],wpull:['scap'],row:['scap'],onearm:['scap'],muscleup:['scap','behind'],
   backlever:['scap','behind','hollow'],frontlever:['scap','hollow'],flag:['scap','side'],pistol:['ankle','swing'],ham:['bridge']};
 /* Easy sets: [step it starts from, name, amount, how, YouTube search]. The last row at or below the person's step is used. */

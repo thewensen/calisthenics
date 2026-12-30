@@ -3,6 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import * as L from '../js/logic.js';import {S,HOW,PLAN,F,X,FIG,REST,moveOf} from '../js/program.js';import {GEAR,ITEMS,INSTEAD,EXTRA} from '../js/gear.js';import {STEP} from '../js/figures.js';
 import * as R from '../js/run.js';
 import {warmup} from '../js/warmup.js';
+import {EX,FOR} from '../js/extras.js';
 import {M,WORKS,works,recent,upcoming,shade,bodyMap} from '../js/muscles.js';
 const N=Date.UTC(2026,0,14,12),fresh=()=>({p:L.blank(N),h:[],r:[]});
 test('every step has cues and every plan entry exists',()=>{for(const k in S){assert.equal(HOW[k].length,S[k].st.length);for(const h of HOW[k])assert.equal(h[0].split('|').length,4)}
@@ -48,11 +49,11 @@ test('every session gets a warm-up for its own exercises that needs no missing e
 test('warm-ups differ by session, and easy sets follow the step',()=>{const D=fresh(),ids=d=>warmup(D,{ph:'1',d,log:{}}).items.map(x=>x.id);assert.ok(ids(0).includes('scap')&&!ids(0).includes('ankle'));assert.ok(ids(1).includes('ankle'));
   const easy=()=>warmup(D,{ph:'3a',d:0,log:{}}).items.find(x=>x.id==='easy-frontlever').n;assert.equal(easy(),'Foot-assisted pull-ups');D.p.steps.frontlever=3;assert.equal(easy(),'Tuck front lever')});
 test('ticked warm-up drills are kept with the draft, and junk is not',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{},tick:{'w-wrist':true,'w-<x>':true,zzz:true},done:[]};assert.deepEqual(L.tidy(D.p).draft.tick,{'w-wrist':true})});
-test('a finished exercise leads to the next one with sets left, or to the support work',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{},tick:{},done:[]};const ks=L.keysOf(D,D.p.draft),full=k=>Array(L.rx(D,k,N).sets).fill(5);assert.ok(ks.length>=3);
+test('a finished exercise leads to the next one with sets left, or to the work after the exercises',()=>{const D=fresh();D.p.draft={ph:'1',d:0,at:N,log:{},tick:{},done:[]};const ks=L.keysOf(D,D.p.draft),full=k=>Array(L.rx(D,k,N).sets).fill(5);assert.ok(ks.length>=3);
   assert.equal(L.nextSet(D,ks[0],N),0);D.p.draft.log[ks[0]]=[5,null,5];assert.equal(L.nextSet(D,ks[0],N),1);assert.equal(L.nextUp(D,ks[0],N),ks[0]);
   D.p.draft.log[ks[0]]=full(ks[0]);assert.equal(L.nextSet(D,ks[0],N),-1);assert.equal(L.nextUp(D,ks[0],N),ks[1]);
   D.p.draft.log[ks[1]]=full(ks[1]);assert.equal(L.nextUp(D,ks[0],N),ks[2]);
-  D.p.draft.log[ks.at(-1)]=full(ks.at(-1));assert.equal(L.nextUp(D,ks.at(-1),N),'support')});
+  D.p.draft.log[ks.at(-1)]=full(ks.at(-1));assert.equal(L.nextUp(D,ks.at(-1),N),'mob')});
 test('every exercise sets its own rest, longer for harder steps',()=>{for(const k in S)assert.equal(REST[k].length,S[k].st.length,k);
   for(const k of[...Object.keys(F),...Object.keys(F).map(k=>k+'0'),...Object.keys(X)])assert.equal(REST[k].length,1,k);
   for(const v of Object.values(REST).flat())assert.ok(v>=60&&v<=240);
@@ -119,3 +120,25 @@ test('no score is made up when the set can’t be seen',()=>{const no=(m,f)=>{co
 test('filming ends by itself after the last rep or the hold',()=>{const p=film(t=>pushUp(t<4?wave(t):0),12);assert.equal(FC.live('push',p.slice(0,60)).over,false);assert.ok(FC.live('push',p).over);assert.equal(FC.live('push',film(()=>pushUp(0),12)).over,false);
   const h=film(t=>t<5?stand():squatAt(0),9);assert.ok(FC.live('hand',h.slice(0,40)).on);assert.ok(FC.live('hand',h).over)});
 test('the form check is offered for the exercises it knows',()=>{assert.equal(FC.checkFor('Push-ups'),'push');assert.equal(FC.checkFor('Deep squat'),'squat');assert.equal(FC.checkFor('Wall-facing handstand'),'hand');assert.equal(FC.checkFor('Pike push-up'),null);assert.equal(FC.checkFor('Full handstand push-up'),null)});
+
+const day3=(ph,d,o={})=>({p:{...L.blank(N),phase:ph,next:d,draft:{ph,d,at:N-6e5,log:{},tick:{},done:[],x:{}}},h:[],r:[],...o});
+test('mobility is part of every session that trains its skill, and other skills keep optional support work',()=>{
+  assert.deepEqual(L.extras(day3('1',0)).mob,['shoulder','pike','lift']);assert.deepEqual(L.extras(day3('1',1)).mob,['shoulder','ankle','pike','lift']);assert.deepEqual(L.extras(day3('1',0)).sup,[]);
+  const a=L.extras(day3('2a',0));assert.deepEqual(a.mob,['shoulder']);assert.deepEqual(a.sup,['bardip','suprow']);
+  for(const p in PLAN)PLAN[p][1].forEach((_,d)=>{const t=L.tail(day3(p,d));assert.ok(t.length>=1);assert.ok(t.every(x=>x==='mob'||x==='support'))})});
+test('every mobility level and support exercise has a target, cues and a search, and known equipment',()=>{const ok=x=>{assert.ok(x.n&&x.sets>0&&x.t>0&&x.how&&x.q,x.n);assert.ok(['s','reps'].includes(x.unit))};
+  for(const k in S)assert.ok(FOR[k].length,k);for(const id of new Set(Object.values(FOR).flat())){assert.ok(EX[id],id);if(EX[id].lv){assert.ok(EX[id].lv.at(-1).n.startsWith('Full '));EX[id].lv.forEach(l=>{ok(l);assert.ok(l.pv>=l.t);assert.ok(l.unit!=='s'||l.pv<=60)})}else ok(EX[id])}
+  for(const id in EXTRA)assert.ok(EX[id],id)});
+test('following the suggested mobility numbers passes every level, and the last one is kept',()=>{for(const id of ['pike','lift','shoulder','ankle'])for(let i=0;i<3;i++){const D=day3('1',1);D.p.mob[id]=i;let n=0;
+  while(D.p.mob[id]===i&&n++<20){const r=L.exRx(D,id,N);assert.equal(r.lv,i);D.p.draft={ph:'1',d:1,at:N,log:{},tick:{},done:[],x:{[id]:Array(r.sets).fill(r.t)}};const f=L.finish(D,N);if(D.p.mob[id]>i)assert.deepEqual(f.mobs,[{id,lv:i}])}
+  assert.equal(D.p.mob[id],i+1,id+i);if(i===2)assert.equal(L.exRx(D,id,N).own,true)}});
+test('a lighter week halves mobility sets and does not raise the number',()=>{const D=day3('1',0);D.h=[{id:'a',at:N,ph:'1',d:0,items:[],x:[{id:'pike',lv:0,unit:'s',t:30,n:2,sets:[30,30]}]}];assert.equal(L.exRx(D,'pike',N).t,35);const r=L.exRx(D,'pike',N+22*864e5);assert.equal(r.sets,2);assert.equal(r.t,30)});
+test('one tap logs a support set at the shown number, a second tap clears it',()=>{const D=day3('2a',0);L.tapSet(D,'bardip',1,8);assert.deepEqual(D.p.draft.x.bardip,[null,8]);L.tapSet(D,'bardip',0,6);assert.equal(L.countSets(D.p.draft),2);L.tapSet(D,'bardip',1,8);assert.deepEqual(D.p.draft.x.bardip,[6]);L.tapSet(D,'bardip',0,6);assert.equal(D.p.draft.x.bardip,undefined)});
+test('support sets are saved with the session, remembered next time, and survive a backup',()=>{const D=day3('2a',0);D.p.draft.x={bardip:[8,null,8]};D.p.draft=L.tidy(D.p).draft;const{rec}=L.finish(D,N);assert.deepEqual(rec.x,[{id:'bardip',lv:0,unit:'reps',t:6,n:3,sets:[8,8]}]);assert.equal(L.exRx(D,'bardip',N).t,8);
+  D.p.mob.pike=2;const b=L.parse(L.encode(L.pull(D)));assert.deepEqual(b.h,D.h);assert.equal(b.p.mob.pike,2);assert.equal(b.h[0].items.length,0)});
+test('older saved training gains mobility at its first level and loses nothing',()=>{const o={v:2,steps:{lsit:4,pistol:3},best:{'lsit:4':7},block:N,phase:'2a',draft:{ph:'2a',d:1,at:N,log:{lsit:[5]},tick:{'sup-lsit':true},done:[]}},p=L.tidy(o);assert.equal(p.steps.lsit,4);assert.equal(p.best['lsit:4'],7);assert.deepEqual(p.draft.log.lsit,[5]);assert.deepEqual(p.draft.x,{});assert.deepEqual(p.mob,{pike:0,lift:0,shoulder:0,ankle:0});
+  const h=[{id:'a',at:N,ph:'1',d:0,min:1,items:[],v:2}];assert.deepEqual(L.tidyHist(h),h)});
+test('junk in saved mobility is cleaned',()=>{const p=L.tidy({mob:{pike:99,toString:4,lift:'<b>'},draft:{ph:'1',d:0,at:N,x:{'<x>':[1],pike:'no',lift:[5,'<b>']}}});assert.deepEqual(p.mob,{pike:3,lift:0,shoulder:0,ankle:0});assert.deepEqual(p.draft.x,{lift:[5,0]});
+  assert.deepEqual(L.tidyHist([{id:'a',at:N,ph:'1',x:[{id:'nope',sets:[1]},{id:'pike',lv:9,sets:[1]},{id:'pike',lv:1,unit:'s',t:1,n:1,sets:[1]}]}])[0].x,[{id:'pike',lv:1,unit:'s',t:1,n:1,sets:[1]}])});
+test('support work without its equipment says what is missing',()=>{const D=day3('2a',0);D.p.gear=[];assert.match(L.exRx(D,'bardip',N).lack,/pull-up bar/i);D.p.gear=null;assert.equal(L.exRx(D,'bardip',N).lack,'')});
+test('the V-sit warm-up opens the hamstrings with short easy reps',()=>{assert.ok(warmup(fresh(),{ph:'1',d:0,log:{}}).items.some(x=>x.id==='pulses'))});

@@ -32,7 +32,7 @@ frontlever:rep(7,HANG),
 onearm:[[HANG],[HANG],[BAR,swap('A towel or strong strap')],[BAR],[BAR]],
 planche:[[],[],[],...rep(5,FLOOR)]};
 /* Extra work at the end of a session. */
-export const EXTRA={muscleup:[any('high')],backlever:[OPEN],flag:[HANG],hspu:[ROW],frontlever:[HANG],onearm:[HANG],planche:[ROW]};
+export const EXTRA={bardip:[any('high')],invlow:[OPEN],hangraise:[HANG],suprow:[ROW],flraise:[HANG],onehang:[HANG]};
 /* Trained in place of an exercise when its equipment is missing. */
 export const INSTEAD={pull:'row',wpull:'row',dip:'push',wdip:'push'};
 

@@ -123,3 +123,9 @@ body:has(#play:not([hidden])) #toast{inset:calc(12px + env(safe-area-inset-top))
 .score{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.score h1{font-size:60px;white-space:nowrap}.score h1 .soft{font-size:17px;letter-spacing:0}.score canvas{max-width:min(170px,40vw);max-height:230px;border-radius:18px;display:block}
 .lad2{display:grid;gap:14px}.lad2 li{background:var(--card);border-radius:18px;padding:14px 16px}
 .part{display:grid;grid-template-columns:130px minmax(0,1fr) 34px;gap:12px;align-items:center;padding:12px 0}.part i{height:8px;border-radius:4px;background:var(--raise);overflow:hidden}.part b{display:block;height:100%;background:var(--ink);border-radius:4px}.part .dose{text-align:right}
+/* mobility and support work */
+.play>.aft{grid-template-rows:auto auto 1fr auto}.aft>.sec{align-content:start}
+@media(max-width:360px){.exl{flex-wrap:wrap}}
+.ex{display:grid;gap:10px}.exh,.exl{display:flex;align-items:center;justify-content:space-between;gap:12px}.exh{align-items:start}.exh>.link{margin-top:-8px}.exh>p{align-self:center}.exh>p+.link{margin:0}.ex>.link{justify-self:start}
+.exl .sets{justify-content:flex-start}.exl .sets button{min-width:52px;height:52px;border-radius:26px;font-size:17px}
+.exa{display:flex;align-items:center;gap:6px;flex:none}.exa button{width:44px;height:44px;border-radius:50%;background:var(--raise);font-size:22px;display:grid;place-items:center}

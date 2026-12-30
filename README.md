@@ -10,3 +10,7 @@ A phone web app for learning ten calisthenics skills and following running progr
 ## Form check
 
 `js/form.js` holds the scoring, `js/camera.js` the screen. Body tracking is MediaPipe Tasks Vision 1.5.0 with the Pose Landmarker lite model (both Apache 2.0), kept in `js/vendor/pose/` so it loads from this site. Video is read on the phone and never uploaded. MediaPipe tries to send usage counts to Google; the Content-Security-Policy in `index.html` blocks that, so don’t add Google hosts to `connect-src`.
+
+## Mobility and support work
+
+`js/extras.js` lists the work after the main exercises. Mobility (pike, leg lifts, shoulders, ankles) has levels and is part of the plan for the L-sit, handstand and pistol squat; the rest is optional. Levels are saved in `p.mob` and logged sets in `x` on a session, apart from the skill steps.

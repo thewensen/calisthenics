@@ -2,14 +2,14 @@
    Step: [name, pass mark, pass value, unit, kind, sets, target, how to train it]
    Kind: hold = dosed from your best hold, reps = fixed sets, bal = timed practice */
 export const S={
-pistol:{n:'Pistol squat',ph:1,sup:'Ankle lunge stretch 2 × 30 s per side before you start. Seated straight-leg raises 3 × 10.',st:[
+pistol:{n:'Pistol squat',ph:1,st:[
 ['Deep squat','20 reps, heels down',20,'reps','reps',3,12,'3 × 12 to 15'],
 ['Bulgarian split squat','8 per leg',8,'reps','reps',3,6,'3 × 6 to 8 per leg'],
 ['Assisted pistol squat','5 per leg, fingertip help only',5,'reps','reps',4,4,'4 × 4 per leg'],
 ['High box pistol squat','5 per leg',5,'reps','reps',4,4,'4 × 4 per leg'],
 ['Low box pistol squat','5 per leg',5,'reps','reps',4,3,'4 × 3 per leg'],
 ['Full pistol squat','1 clean per leg, then build to 5',1,'reps','reps',5,1,'5 × 1 to 2 per leg']]},
-lsit:{n:'L-sit to V-sit',ph:1,sup:'Seated leg lifts, hands by the knees, 4 × 10. Pike stretch 3 × 45 s.',st:[
+lsit:{n:'L-sit to V-sit',ph:1,st:[
 ['Support hold','30 s',30,'s','hold',4,15,'4 × 15 to 20 s'],
 ['Tuck L-sit','30 s',30,'s','hold',4,15,'4 × 15 to 20 s'],
 ['One-leg L-sit','5 s per side',5,'s','hold',5,3,'5 × 3 s per side'],
@@ -17,7 +17,7 @@ lsit:{n:'L-sit to V-sit',ph:1,sup:'Seated leg lifts, hands by the knees, 4 × 10
 ['Tuck V-sit','10 s',10,'s','hold',6,3,'6 × 60 to 70% of best'],
 ['One-leg V-sit','5 s per side',5,'s','hold',5,3,'5 × 3 s per side'],
 ['Full V-sit','5 s',5,'s','hold',6,3,'6 × 3 s']]},
-handstand:{n:'Handstand',ph:1,sup:'Overhead shoulder stretch 2 × 45 s.',st:[
+handstand:{n:'Handstand',ph:1,st:[
 ['Plank hold','30 s, hips level',30,'s','hold',3,20,'3 × 20 to 30 s'],
 ['Wall walk-up','10 s',10,'s','hold',5,5,'5 walk-ups, 5 s hold each'],
 ['Wall-facing handstand','30 s',30,'s','hold',4,15,'4 × 15 to 20 s'],
@@ -26,7 +26,7 @@ handstand:{n:'Handstand',ph:1,sup:'Overhead shoulder stretch 2 × 45 s.',st:[
 ['Wall kick-up','5 in a row, heels just touch the wall',0,'min','bal',1,10,'10 minutes of single kick-ups'],
 ['Short handstand','10 s freestanding',0,'min','bal',1,10,'10 minutes of attempts, then 2 × 30 s at the wall'],
 ['Full handstand','30 s freestanding',0,'min','bal',1,10,'10 minutes of attempts, then 2 × 45 s at the wall']]},
-muscleup:{n:'Muscle-up',ph:2,sup:'Straight-bar dips 3 × 6 to 8.',st:[
+muscleup:{n:'Muscle-up',ph:2,st:[
 ['Strict pull-up','5 reps',5,'reps','reps',4,3,'4 × 3 to 4'],
 ['Straight-bar dip','5 reps',5,'reps','reps',4,3,'4 × 3 to 5'],
 ['Chest-to-bar pull-up','5 reps, plus 10 strict pull-ups',5,'reps','reps',5,2,'5 × 2 to 3, pulling fast'],
@@ -34,7 +34,7 @@ muscleup:{n:'Muscle-up',ph:2,sup:'Straight-bar dips 3 × 6 to 8.',st:[
 ['Jumping muscle-up','3 clean',3,'reps','reps',5,2,'5 × 2, lowering for 5 s'],
 ['Band-assisted muscle-up','3 clean with a light band',3,'reps','reps',5,2,'5 × 2 to 3, with a lighter band over time'],
 ['Full muscle-up','1 from a still hang, then build to 3',1,'reps','reps',6,1,'6 × 1']]},
-backlever:{n:'Back lever',ph:2,sup:'Slow lowers from inverted hang 3 × 3. Light biceps curls 2 × 15.',st:[
+backlever:{n:'Back lever',ph:2,st:[
 ['Strict pull-up','5 reps',5,'reps','reps',4,3,'4 × 3 to 4'],
 ['German hang','30 s hang, no pain',30,'s','hold',3,15,'3 × 15 to 20 s, then skin the cat 3 × 3'],
 ['Tuck back lever','30 s',30,'s','hold',4,15,'4 × 15 to 20 s'],
@@ -42,14 +42,14 @@ backlever:{n:'Back lever',ph:2,sup:'Slow lowers from inverted hang 3 × 3. Light
 ['Straddle back lever','5 s',5,'s','hold',6,3,'6 × 3 s'],
 ['Half-lay back lever','5 s, thighs in line with your body',5,'s','hold',6,3,'6 × 3 s'],
 ['Full back lever','5 s, legs together',5,'s','hold',6,3,'6 × 3 s']]},
-flag:{n:'Human flag',ph:2,sup:'Side plank 3 × 30 s per side. Hanging leg raises 3 × 8. One extra set on the weaker side.',st:[
+flag:{n:'Human flag',ph:2,st:[
 ['Pull-up and pike push-up','8 pull-ups and 10 pike push-ups',0,'reps','reps',3,5,'3 × 5 pull-ups, 3 × 6 to 8 pike push-ups'],
 ['Vertical flag','20 s per side, arms locked',20,'s','hold',4,12,'4 × 12 s per side'],
 ['Tuck flag negative','3 lowers of 3 s per side',3,'reps','reps',4,2,'4 × 2 per side'],
 ['One-leg flag','5 s per side',5,'s','hold',5,3,'5 × 3 s per side'],
 ['Straddle flag','5 s per side',5,'s','hold',5,3,'5 × 3 s per side'],
 ['Full flag','5 s per side',5,'s','hold',5,3,'5 × 3 s per side']]},
-hspu:{n:'Handstand push-up',ph:2,sup:'Rows 3 × 8 to balance the pressing.',st:[
+hspu:{n:'Handstand push-up',ph:2,st:[
 ['Pike push-up','10 reps',10,'reps','reps',4,6,'4 × 6 to 8'],
 ['Wall-facing handstand','30 s',30,'s','hold',4,15,'4 × 15 to 20 s'],
 ['Raised pike push-up','10 reps, feet on box',10,'reps','reps',4,6,'4 × 6 to 8'],
@@ -59,7 +59,7 @@ hspu:{n:'Handstand push-up',ph:2,sup:'Rows 3 × 8 to balance the pressing.',st:[
 ['Deep wall handstand push-up','3 in a row, shoulders to hand height',3,'reps','reps',4,2,'4 × 2 to 3, adding depth slowly'],
 ['Freestanding handstand push-up','3 in a row, head to floor',3,'reps','reps',6,1,'6 × 1'],
 ['Full handstand push-up','1 clean freestanding rep, shoulders to hand height',1,'reps','reps',6,1,'6 × 1']]},
-frontlever:{n:'Front lever',ph:3,sup:'Front lever raises, one step easier, 3 × 5. Hollow body hold 3 × 30 s.',st:[
+frontlever:{n:'Front lever',ph:3,st:[
 ['Strict pull-up','8 strict pull-ups',8,'reps','reps',4,5,'4 × 5, plus 3 × 20 s active hang'],
 ['Tuck front lever','30 s',30,'s','hold',4,15,'4 × 15 to 20 s'],
 ['Advanced tuck front lever','10 s',10,'s','hold',6,3,'6 × 60 to 70% of best'],
@@ -67,13 +67,13 @@ frontlever:{n:'Front lever',ph:3,sup:'Front lever raises, one step easier, 3 × 
 ['Straddle front lever','5 s',5,'s','hold',6,3,'6 × 3 s'],
 ['Half-lay front lever','5 s, thighs in line with your body',5,'s','hold',6,3,'6 × 3 s'],
 ['Full front lever','5 s, legs together',5,'s','hold',6,3,'6 × 3 s']]},
-onearm:{n:'One-arm pull-up',ph:3,sup:'One-arm hang, building to 20 to 30 s. Wrist curls and reverse curls 2 × 15.',st:[
+onearm:{n:'One-arm pull-up',ph:3,st:[
 ['Strict pull-up','12 reps',12,'reps','reps',4,6,'4 × 6 to 8'],
 ['Archer pull-up','5 per side, plus 15 strict pull-ups and 1 pull-up with half your bodyweight added',5,'reps','reps',4,3,'4 × 3 per side'],
 ['Assisted one-arm pull-up','3 per side, towel hand at eye level or lower',3,'reps','reps',5,2,'5 × 2 per side'],
 ['One-arm pull-up negative','10 s per arm',0,'reps','reps',3,2,'3 × 2 to 3 per arm, 5 to 7 s each'],
 ['Full one-arm pull-up','1 per arm from a still hang',1,'reps','reps',5,1,'5 × 1 per arm']]},
-planche:{n:'Planche',ph:3,sup:'Leaning push-ups, hands by the hips, 3 × 6 to 8. Rows 3 × 8.',st:[
+planche:{n:'Planche',ph:3,st:[
 ['Strict push-up','20 strict, full lockout',20,'reps','reps',3,10,'3 × 10 to 15'],
 ['Planche lean','30 s, arms locked',30,'s','hold',4,15,'4 × 15 to 20 s'],
 ['Frog stand','20 s',20,'s','hold',5,12,'5 × 12 s'],

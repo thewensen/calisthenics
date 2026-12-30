@@ -1,11 +1,12 @@
 /* Pure training logic. D = {p: profile, h: history, newest first}. No DOM, no storage. */
 import {S,F,X,PLAN,KEYS,REST,ALSO,ADDED} from './program.js';
 import {tidyRun,tidyRuns} from './run.js';
-import {ITEMS,GEAR,INSTEAD,can,met,word} from './gear.js';
+import {EX,FOR,MOB,exOf} from './extras.js';
+import {ITEMS,GEAR,INSTEAD,EXTRA,can,met,word} from './gear.js';
 const DAY=864e5;
 export const num=v=>Math.max(0,Math.min(9999,Math.round(Number(v)||0)));
 export const clone=o=>JSON.parse(JSON.stringify(o));
-export const blank=(now=Date.now())=>({v:2,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0,run:null});
+export const blank=(now=Date.now())=>({v:2,steps:{},best:{},base:{pull:0,dip:0,push:0},phase:'1',next:0,block:now,draft:null,ms:[],w:{wpull:2.5,wdip:2.5},gear:null,auto:0,run:null,mob:Object.fromEntries(MOB.map(k=>[k,0]))});
 
 export const kg=v=>Math.max(0,Math.min(200,Math.round((Number(v)||0)*4)/4));
 const nums=a=>(Array.isArray(a)?a:[]).slice(0,60).map(v=>v==null?null:num(v));
@@ -15,6 +16,8 @@ const old=o=>!(Number(o?.v)>=2),shift=(k,i,was)=>was&&Object.hasOwn(ADDED,k)&&nu
 const item=(i,was)=>({k:i.k,step:shift(i.k,i.step,was),unit:['s','reps','min'].includes(i.unit)?i.unit:'reps',t:num(i.t),n:num(i.n),sets:nums(i.sets).filter(v=>v!=null),...(X[i.k]?.w?{w:kg(i.w)}:{})});
 const known=(i,was)=>i&&(F[i.k]||X[i.k]||S[i.k]?.st[shift(i.k,i.step,was)]);
 const items=(l,was)=>(Array.isArray(l)?l:[]).filter(i=>known(i,was)).map(i=>item(i,was));
+/* Mobility and support sets, kept apart from the main exercises so steps, bests and the muscle map stay as they are. */
+const tidyX=l=>(Array.isArray(l)?l:[]).filter(i=>i&&Object.hasOwn(EX,i.id)&&num(i.lv)<(EX[i.id].lv?.length||1)).map(i=>({id:i.id,lv:num(i.lv),unit:exOf(i.id,num(i.lv)).unit,t:num(i.t),n:num(i.n),sets:nums(i.sets).filter(v=>v!=null)})).filter(i=>i.sets.length);
 /* Everything read from storage, a file or a code passes through here. */
 export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};const was=old(d);
   for(const k of KEYS)p.steps[k]=Math.min(shift(k,d.steps?.[k],was),S[k].st.length);
@@ -22,13 +25,14 @@ export function tidy(d){const b=blank(),p=b;d=d&&typeof d==='object'?d:{};const 
   for(const k in F)p.base[k]=num(d.base?.[k]);
   for(const k in p.w)if(d.w?.[k]!=null)p.w[k]=kg(d.w[k]);
   if(Array.isArray(d.gear))p.gear=Object.keys(ITEMS).filter(k=>d.gear.includes(k));
-  p.run=tidyRun(d.run);
+  p.run=tidyRun(d.run);for(const k of MOB)p.mob[k]=Math.min(num(d.mob?.[k]),EX[k].lv.length);
   if(Object.hasOwn(PLAN,d.phase))p.phase=d.phase;p.auto=d.auto?1:0;p.next=num(d.next)%3;p.block=stamp(d.block)||b.block;
   p.ms=(Array.isArray(d.ms)?d.ms:[]).filter(m=>m&&S[m.k]?.st[shift(m.k,m.step,was)]&&stamp(m.at)).map(m=>({k:m.k,step:shift(m.k,m.step,was),at:stamp(m.at)}));
-  const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:items(r.done,was)};
-    for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)])){if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.['sup-'+k])q.tick['sup-'+k]=true}if(r.tick?.warm)q.tick.warm=true;for(const t of Object.keys(r.tick||{}).slice(0,60))if((/^w-[a-z-]{1,20}$/.test(t)||t.startsWith('up-')&&S[t.slice(3)])&&r.tick[t]===true)q.tick[t]=true;p.draft=q}
+  const r=d.draft;if(r&&Object.hasOwn(PLAN,r.ph)){const q={ph:r.ph,d:num(r.d)%3,at:stamp(r.at)||b.block,log:{},tick:{},done:items(r.done,was),x:{}};
+    for(const id in EX)if(Object.hasOwn(r.x||{},id)&&nums(r.x[id]).some(v=>v!=null))q.x[id]=nums(r.x[id]);
+    for(const k of new Set([...PLAN[q.ph][1][q.d],...Object.values(INSTEAD)]))if(r.log?.[k])q.log[k]=nums(r.log[k]);if(r.tick?.warm)q.tick.warm=true;for(const t of Object.keys(r.tick||{}).slice(0,60))if((/^w-[a-z-]{1,20}$/.test(t)||t.startsWith('up-')&&S[t.slice(3)])&&r.tick[t]===true)q.tick[t]=true;p.draft=q}
   return p}
-export const tidyHist=h=>(Array.isArray(h)?h:[]).filter(s=>s&&/^[\w-]{1,40}$/.test(s.id)&&stamp(s.at)&&Object.hasOwn(PLAN,s.ph)).map(s=>({id:s.id,at:stamp(s.at),ph:s.ph,d:num(s.d)%3,min:num(s.min),items:items(s.items,old(s)),v:2})).sort((a,b)=>b.at-a.at);
+export const tidyHist=h=>(Array.isArray(h)?h:[]).filter(s=>s&&/^[\w-]{1,40}$/.test(s.id)&&stamp(s.at)&&Object.hasOwn(PLAN,s.ph)).map(s=>({id:s.id,at:stamp(s.at),ph:s.ph,d:num(s.d)%3,min:num(s.min),items:items(s.items,old(s)),v:2,...(x=>x.length?{x}:{})(tidyX(s.x))})).sort((a,b)=>b.at-a.at);
 
 export const idx=(D,k)=>Math.min(num(D.p.steps[k]),S[k].st.length);
 export const owned=(D,k)=>idx(D,k)>=S[k].st.length;
@@ -97,9 +101,20 @@ export function fit(D,s=session(D)){const keys=[],cuts=[],plan=PLAN[s.ph][1][s.d
 export const keysOf=(D,s)=>fit(D,s).keys;
 /* The first set of an exercise still to do, or -1. */
 export function nextSet(D,k,now=Date.now()){const l=D.p.draft.log[k]||[],n=Math.max(rx(D,k,now).sets,l.length);for(let i=0;i<n;i++)if(l[i]==null)return i;return-1}
-/* Where to go after logging a set of k: k itself while it has sets left, then the next unfinished exercise, then the support work. */
-export function nextUp(D,k,now=Date.now()){const ks=keysOf(D,D.p.draft);return ks.slice(ks.indexOf(k)).find(x=>nextSet(D,x,now)>=0)||'support'}
-export const countSets=s=>[...Object.values(s.log),...(s.done||[]).map(i=>i.sets)].flat().filter(v=>v!=null).length;
+/* Where to go after logging a set of k: k itself while it has sets left, then the next unfinished exercise, then the work after the exercises. */
+export function nextUp(D,k,now=Date.now()){const ks=keysOf(D,D.p.draft);return ks.slice(ks.indexOf(k)).find(x=>nextSet(D,x,now)>=0)||tail(D)[0]}
+export const countSets=s=>[...Object.values(s.log),...Object.values(s.x||{}),...(s.done||[]).map(i=>i.sets)].flat().filter(v=>v!=null).length;
+/* The work after the exercises: mobility for the skills that depend on it, then optional support work. */
+export function extras(D,s=session(D)){const ids=[...new Set(keysOf(D,s).flatMap(k=>FOR[k]||[]))];return{mob:ids.filter(k=>EX[k].lv),sup:ids.filter(k=>!EX[k].lv)}}
+export function tail(D){const{mob,sup}=extras(D),t=[];if(mob.length)t.push('mob');if(sup.length||!mob.length)t.push('support');return t}
+/* Today's target. Mobility rises by 5 s or 1 rep after every set is met, up to its pass value. Support work remembers the last number. */
+export function exRx(D,id,now=Date.now()){const lvs=EX[id].lv,at=num(D.p.mob[id]),own=!!lvs&&at>=lvs.length,lv=lvs?Math.min(at,lvs.length-1):0,x=exOf(id,lv),light=week(D,now)===4;
+  const l=D.h.flatMap(s=>s.x||[]).find(i=>i.id===id&&i.lv===lv),m=l?Math.min(...l.sets):0;let t=x.t;
+  if(own)t=x.pv;else if(lvs&&l)t=Math.min(x.pv,m>=l.t&&l.sets.length>=l.n&&!light?m+(x.unit==='s'?5:1):Math.max(x.t,Math.min(m,l.t)));else if(m)t=m;
+  const miss=(EXTRA[id]||[]).find(n=>!met(D.p.gear,n));
+  return{...x,id,lv,own,t,sets:Math.ceil((own?Math.min(2,x.sets):x.sets)/(light?2:1)),lack:miss?word(D.p.gear,miss).t:''}}
+/* One tap logs a set, another tap clears it. */
+export function tapSet(D,id,i,v){const d=D.p.draft,l=(d.x=d.x||{})[id]||[];while(l.length<i)l.push(null);l[i]=l[i]==null?num(v):null;while(l.length&&l.at(-1)==null)l.pop();if(l.length)d.x[id]=l;else delete d.x[id]}
 const pack=(D,k,l,now)=>{const r=rx(D,k,now);return{k,step:r.step,unit:r.unit,t:r.t,n:r.sets,sets:l.filter(v=>v!=null),...(r.w!=null?{w:r.w}:{})}};
 
 /* Move up one step. Sets already logged on the old step are kept with the session. */
@@ -130,18 +145,20 @@ export function catchUp(D){const seen=new Set(),items=[];D.p.auto=1;
   for(const s of D.h){for(const i of s.items)if(!seen.has(i.k))items.push(i);for(const i of s.items)seen.add(i.k)}
   return promote(D,items,()=>false,Date.now())}
 
-/* Close the session. Returns {rec, prs, ups} or null when nothing was logged. */
+/* Close the session. Returns {rec, prs, mobs, ups} or null when nothing was logged. */
 export function finish(D,now=Date.now()){const d=D.p.draft;if(!d)return null;
   const items=[...(d.done||[])];for(const k of keysOf(D,d)){const l=d.log[k];if(l?.some(v=>v!=null))items.push(pack(D,k,l,now))}
-  if(!items.length)return null;const prs=[];
+  const x=Object.keys(d.x||{}).filter(id=>d.x[id].some(v=>v!=null)).map(id=>{const r=exRx(D,id,now);return{id,lv:r.lv,unit:r.unit,t:r.t,n:r.sets,sets:d.x[id].filter(v=>v!=null)}}),mobs=[];
+  if(!items.length&&!x.length)return null;const prs=[];
   for(const i of items){const m=Math.max(...i.sets);
     if(X[i.k]){if(i.w==null)continue;const top=Math.max(-1,...D.h.flatMap(s=>s.items).filter(x=>x.k===i.k).map(x=>x.w));
       if(top>=0&&i.w>top&&Math.max(...i.sets)>=X[i.k].t)prs.push({k:i.k,v:i.w,unit:'kg'});
       if(i.sets.length>=i.n&&Math.min(...i.sets)>=X[i.k].t&&week(D,now)!==4)D.p.w[i.k]=kg(i.w+2.5);else if(Math.max(...i.sets)<3)D.p.w[i.k]=kg(i.w-2.5)}
     else if(F[i.k]){const b=num(D.p.base[i.k]);if(b>0&&m>b){D.p.base[i.k]=m;prs.push({k:i.k,v:m,unit:i.unit})}}
     else if(i.unit!=='min'){const b=i.k+':'+i.step,was=D.p.best[b];if(m>i.t&&m>num(was)){D.p.best[b]=m;prs.push({k:i.k,step:i.step,v:m,unit:i.unit})}}}
-  const rec={id:'s'+now.toString(36),at:now,ph:d.ph,d:d.d,min:Math.min(600,Math.round((now-d.at)/6e4)),items,v:2};
-  D.h=[rec,...D.h];D.p.next=(d.d+1)%3;D.p.draft=null;return{rec,prs,ups:promote(D,items,k=>d.tick['up-'+k],now)}}
+  const rec={id:'s'+now.toString(36),at:now,ph:d.ph,d:d.d,min:Math.min(600,Math.round((now-d.at)/6e4)),items,v:2,...(x.length?{x}:{})};
+  for(const i of x)if(EX[i.id].lv&&num(D.p.mob[i.id])===i.lv&&Math.max(...i.sets)>=exOf(i.id,i.lv).pv){D.p.mob[i.id]=i.lv+1;mobs.push({id:i.id,lv:i.lv})}
+  D.h=[rec,...D.h];D.p.next=(d.d+1)%3;D.p.draft=null;return{rec,prs,mobs,ups:promote(D,items,k=>d.tick['up-'+k],now)}}
 
 export const monday=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d};
 /* Sessions and runs both count. */
