@@ -12,7 +12,7 @@ let clock=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const once=(el,ev,ms=8000)=>new Promise((ok,no)=>{const done=f=>()=>{clearTimeout(t);el.removeEventListener(ev,a);el.removeEventListener('error',b);f(new Error(ev))},a=done(ok),b=done(no),t=setTimeout(b,ms);el.addEventListener(ev,a);el.addEventListener('error',b)});
 
-/* ui: {el, ico, btn, fig, beep, leave, wake}. */
+/* ui: {el, ico, hero, fig, beep, leave, wake}. */
 export function formCheck(ui,first){
   let move=MOVES[first]?first:'push',mode='set',err='',face='user',stream=null,run=0,frames=[],res=null,tall=1,prog=0,left=0,t0=0,url=null;
   const $=i=>document.getElementById(i),el=ui.el,video=document.createElement('video'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
@@ -23,25 +23,25 @@ export function formCheck(ui,first){
   const B=(a,t,c='')=>`<button class="btn ${c}" data-c="${a}" id="c-${a}">${t}</button>`;
 
   function draw(){const m=MOVES[move];
-    if(mode==='set')el.innerHTML=`<div class="fset">${top('Form check')}<header><h1 tabindex="-1">Check your form</h1><p class="soft">Film one set from the side. You get a score and one or two things to work on.</p></header>
+    if(mode==='set')el.innerHTML=`<div>${ui.hero('Check your form',{bar:top('Form check'),sub:'Film one set from the side. You get a score and one or two things to work on.',art:ui.fig(...m.fig)})}
       <div class="chips" role="group" aria-label="Exercise">${Object.entries(MOVES).map(([k,x])=>`<button class="chip" data-c="move" data-v="${k}" id="c-${k}" aria-pressed="${k===move}">${x.n}</button>`).join('')}</div>
-      <div class="sec" style="align-content:center"><div style="width:150px;margin:auto">${ui.fig(...m.fig)}</div>${err?`<p class="note" role="alert"><span>${err}</span></p>`:''}<ol class="cue"><li>${m.set}</li><li>Tap Film now. You have 10 seconds to get into position.</li><li>${m.rep?'Do your set. Filming ends by itself about 5 seconds after your last rep.':'Kick up and hold. Filming ends by itself after you come down.'}</li></ol>
+      <div class="sec grow">${err?`<p class="note" role="alert"><span>${err}</span></p>`:''}<ol class="cue"><li>${m.set}</li><li>Tap Film now. You have 10 seconds to get into position.</li><li>${m.rep?'Do your set. Filming ends by itself about 5 seconds after your last rep.':'Kick up and hold. Filming ends by itself after you come down.'}</li></ol>
       <p class="soft sm">Your video stays on this phone and isn’t saved. The first check downloads about 20 MB.</p></div>
-      <div class="sec">${B('film','Film now','pri')}<label class="btn" for="c-file">Use a video from my phone</label><input id="c-file" type="file" accept="video/*" class="hid"></div></div>`;
-    if(mode==='live'){el.innerHTML=`<div class="fmid">${top(m.n)}<div class="cam" id="cam"></div><div class="two">${B('flip','Switch camera')}${B('stop','Stop','pri')}</div></div>`;
+      <div class="two dock"><label class="btn" for="c-file">Use a video</label>${B('film','Film now','pri')}<input id="c-file" type="file" accept="video/*" class="hid"></div></div>`;
+    if(mode==='live'){el.innerHTML=`<div class="live"><div class="cam" id="cam"></div>${top(m.n)}<div class="two dock">${B('flip','Switch camera')}${B('stop','Stop','pri')}</div></div>`;
       const c=$('cam');c.append(video);const o=document.createElement('canvas');o.id='bones';c.append(o);c.insertAdjacentHTML('beforeend','<div class="camt"><b class="big" id="camn"></b><span id="caml" role="status"></span></div>');c.classList.toggle('mir',face==='user')}
-    if(mode==='file')el.innerHTML=`<div class="fmid">${top(m.n)}<div class="sec" style="align-content:center;text-align:center"><h1 tabindex="-1" style="font-size:28px" role="status">Checking your video</h1><div class="load"><i id="loadb" style="width:${prog}%"></i></div><p class="soft">Keep this screen open.</p></div>${B('cancel','Cancel')}</div>`;
+    if(mode==='file')el.innerHTML=`<div>${ui.hero('Checking your video',{bar:top(m.n),sub:'Keep this screen open.',art:ui.fig(...m.fig)})}<div class="sec grow center" role="status" aria-label="Checking your video"><div class="load"><i id="loadb" style="width:${prog}%"></i></div></div>${B('cancel','Cancel')}</div>`;
     if(mode==='done')el.innerHTML=result();
     el.scrollTop=0}
 
-  function result(){const r=res,m=MOVES[move];if(!r.ok)return`<div class="fmid">${top(m.n)}<div class="sec" style="align-content:center"><h1 tabindex="-1">${r.why}</h1><p>${r.d}</p></div>${B('again','Try again','pri')}</div>`;
+  function result(){const r=res,m=MOVES[move];if(!r.ok)return`<div>${ui.hero(r.why,{bar:top(m.n),sub:r.d,art:ui.fig(...m.fig)})}<div class="grow"></div>${B('again','Try again','pri')}</div>`;
     const lab=r.score>=85?'Clean set':r.score>=65?'Good base':'Work to do';
-    return`<div class="fmid">${top(m.n)}<div class="sec" style="align-content:start;gap:20px"><div class="score"><div><h1 class="big" tabindex="-1"><span class="acc">${r.score}</span><span class="soft"> / 100</span></h1><p><b>${lab}</b><br><span class="soft">${m.rep?`${r.n} rep${r.n===1?'':'s'} counted`:`${r.n} s hold`}</span></p></div><canvas id="shot" role="img" aria-label="A frame of your set with your body line drawn on it"></canvas></div>
-      <section class="sec"><h2>${r.cues.length?'Work on this':'Nothing stood out'}</h2>${r.cues.length?`<ol class="lad2">${r.cues.map(c=>`<li><b>${c.t}</b>${c.in?` <span class="soft sm">${c.in} of ${r.n} reps</span>`:''}<br>${c.d}</li>`).join('')}</ol>`:'<p>Every check passed. Keep your reps like this as you add more.</p>'}</section>
-      <div class="list">${r.parts.map(p=>`<div class="part"><span>${p.n}</span><i><b style="width:${Math.max(3,p.v)}%"></b></i><span class="dose">${p.v}</span></div>`).join('')}</div>
+    return`<div><header class="hero">${top(m.n)}<div class="score"><div><h1 tabindex="-1"><span class="acc">${r.score}</span><span class="soft"> / 100</span></h1><p><b>${lab}</b><br><span class="soft">${m.rep?`${r.n} rep${r.n===1?'':'s'} counted`:`${r.n} s hold`}</span></p></div><canvas id="shot" role="img" aria-label="A frame of your set with your body line drawn on it"></canvas></div></header><div class="sec grow">
+      <section class="sec"><h2>${r.cues.length?'Work on this':'Nothing stood out'}</h2>${r.cues.length?`<ol class="lad2">${r.cues.map(c=>`<li class="card"><b>${c.t}</b>${c.in?` <span class="soft sm">${c.in} of ${r.n} reps</span>`:''}<br>${c.d}</li>`).join('')}</ol>`:'<p>Every check passed. Keep your reps like this as you add more.</p>'}</section>
+      <section class="sec"><h2>Score by part</h2><div class="list">${r.parts.map(p=>`<div class="part"><span>${p.n}</span><i><b style="width:${Math.max(3,p.v)}%"></b></i><span class="dose">${p.v}</span></div>`).join('')}</div></section>
       ${r.shaky?'<p class="note sm">Tracking was shaky, so treat this score loosely. Brighter light and plain clothes help.</p>':''}
       <p class="soft sm">This is a trial. It judges angles from one side only and can be wrong, so go by how it feels too. Stop if a joint hurts.</p></div>
-      <div class="two">${B('again','Check another')}${B('close2','Done','pri')}</div></div>`}
+      <div class="two dock">${B('again','Check another')}${B('close2','Done','pri')}</div></div>`}
 
   const lines=(g,p,w,h,s)=>{const css=getComputedStyle(document.documentElement);g.lineWidth=s;g.lineCap='round';g.strokeStyle=css.getPropertyValue('--bone')||'#ff5436';for(const[a,b]of BONES){if(p[a][2]<.3||p[b][2]<.3)continue;g.beginPath();g.moveTo(p[a][0]*w,p[a][1]*h);g.lineTo(p[b][0]*w,p[b][1]*h);g.stroke()}};
   function shot(){const f=res.ok&&frames[res.shot],c=$('shot');if(!f?.pic||!f.p||!c)return;const im=new Image();im.onload=()=>{if(!c.isConnected)return;const k=im.width/f.w,on=f.p.filter(q=>q[2]>.3),xs=on.map(q=>q[0]*k),ys=on.map(q=>q[1]*k),pad=30,x=Math.max(0,Math.min(...xs)-pad),y=Math.max(0,Math.min(...ys)-pad),w=Math.min(im.width,Math.max(...xs)+pad)-x,h=Math.min(im.height,Math.max(...ys)+pad)-y;
