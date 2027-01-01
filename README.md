@@ -11,10 +11,10 @@ A phone web app for learning ten calisthenics skills and following running progr
 
 Every screen follows these, in this order. When two clash, the earlier one wins. The details sit at the top of `css/app.css`, and `test/design.test.js` fails when a change breaks a measurable one.
 
-1. Visual hierarchy: one loudest thing per screen. Solid orange marks only the main action.
+1. Visual hierarchy: one loudest thing per screen. Solid orange marks only the main button.
 2. 8 point grid: spacing and sizes in multiples of 8, with 4 only inside a tight pair.
 3. Type scale: 12, 14, 16, 20, 24, 32, 40, 56, 72.
-4. Full-bleed hero: open every screen with `hero()` in `js/app.js`.
+4. Full-bleed hero: open every screen with `hero()` in `js/app.js`, on the page background and never a solid colour block.
 5. Layered glass: cards, then floating panels and docks, then the bottom sheet.
 6. Ambient light: warm by default, cool while resting or walking.
 

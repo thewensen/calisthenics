@@ -10,3 +10,4 @@ test('text uses only the type scale',()=>{assert.deepEqual([...css.matchAll(/--t
 test('screens set no sizes of their own',()=>{for(const s of[app,cam])assert.deepEqual([...s.matchAll(/style="[^"]*\d(?:px|vw)[^"]*"/g)].map(m=>m[0]),[])});
 test('every screen opens with the full-bleed hero',()=>{for(const f of['today','skills','skill','run','playRun','runDone','progress','you','welcome','level','account','play','after','summary']){const i=app.indexOf(`function ${f}(`);assert.ok(i>=0,f);const body=app.slice(i,app.indexOf('\nfunction ',i+1));assert.match(body,/hero\(|class="hero/,f)}
   assert.ok(cam.split('hero(').length>=4)});
+test('headers stay on the page background, never a solid colour block',()=>{for(const[,b]of css.matchAll(/(?:^|[}\n])[^{}]*\.hero[^{}\s,]*\s*\{([^}]*)\}/g))assert.doesNotMatch(b,/background[^;]*var\(--acc\)/)});

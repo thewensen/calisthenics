@@ -20,8 +20,8 @@ const word=(n,u)=>u==='s'||u==='kg'?n+' '+u:u==='min'?n+' min':n+(n===1?' rep':'
 const day=t=>new Date(t).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
 const same=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
 const btn=(a,t,c='',v='',x='')=>`<button class="btn ${c}" data-a="${a}" data-v="${v}" id="b-${a}${v===''?'':'-'+v}" ${x}>${t}</button>`;
-/* Every screen opens with this, edge to edge. hot = solid accent, only where the screen's main action or a win is. */
-const hero=(h1,{hot,big,bar='',eye='',sub='',art='',foot='',cls=''}={})=>`<header class="hero ${hot?'hot ':''}${cls}">${bar}<div class="ht">${eye?`<p>${eye}</p>`:''}<h1 tabindex="-1"${big?' class="big"':''}>${h1}</h1>${sub?`<p${hot?'':' class="soft"'}>${sub}</p>`:''}</div>${art?`<div class="art">${art}</div>`:''}${foot}</header>`;
+/* Every screen opens with this, edge to edge. */
+const hero=(h1,{big,bar='',eye='',sub='',art='',foot='',cls=''}={})=>`<header class="hero ${cls}">${bar}<div class="ht">${eye?`<p class="soft">${eye}</p>`:''}<h1 tabindex="-1"${big?' class="big"':''}>${h1}</h1>${sub?`<p class="soft">${sub}</p>`:''}</div>${art?`<div class="art">${art}</div>`:''}${foot}</header>`;
 let tt;function toast(m,b,fn){const t=$('toast');t.textContent='';const s=document.createElement('span');s.textContent=m;t.append(s);
   if(b){const x=document.createElement('button');x.textContent=b;x.onclick=()=>{t.hidden=true;fn()};t.append(x)}t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,b?7000:4000)}
 const undoable=(msg,fn,...ids)=>{const p=clone(D.p),h=clone(D.h),r=clone(D.r);fn();save(...ids);draw();toast(msg,'Undo',()=>{D.p={...p,u:D.p.u};D.h=h;D.r=r;save(...ids);draw()})};
@@ -60,8 +60,8 @@ const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),restLine=r=>r.k
 const sub=(k,r)=>!S[k]?r.name:`${S[k].n} · Step ${r.step+1}`;
 function today(){const s=L.session(D),{keys,cuts}=L.fit(D,s),live=!!D.p.draft,w=L.week(D),star=lead1(s.ph,s.d,keys),mon=L.monday(Date.now()),sg=L.suggest(D),done=live?L.countSets(s):0,rested=!live&&D.h[0]&&same(D.h[0].at,Date.now());
   const wk=[...'MTWTFSS'].map((c,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);const on=[...D.h,...D.r].some(x=>same(x.at,d)),now=same(d,Date.now());return`<li class="${on?'on ':''}${now?'now':''}"${now?' aria-current="date"':''}><span>${c}</span><i>${on?ico('ok'):d.getDate()}</i></li>`}).join('');
-  const plan=`${PLAN[s.ph][0]} · Week ${w} of 4`,start=btn('go',live?`Resume · ${done} set${done===1?'':'s'} done`:'Start session');
-  return`<div class="app in-v">${hero(rested?'Good work today':`Session ${AB[s.d]}`,{hot:!rested,big:true,eye:day(Date.now()),sub:rested?`Next up: Session ${AB[s.d]} · ${plan}`:plan,art:figGoal(star),foot:`<p>Main focus: <b>${nameOf(star)}</b></p>${start}`})}
+  const plan=`${PLAN[s.ph][0]} · Week ${w} of 4`,start=btn('go',live?`Resume · ${done} set${done===1?'':'s'} done`:'Start session',rested?'':'pri');
+  return`<div class="app in-v">${hero(rested?'Good work today':`Session ${AB[s.d]}`,{big:true,eye:day(Date.now()),sub:rested?`Next up: Session ${AB[s.d]} · ${plan}`:plan,art:figGoal(star),foot:`<p>Main focus: <b>${nameOf(star)}</b></p>${start}`})}
   <ul class="week over" aria-label="This week">${wk}</ul>${runRow()}
   ${rested?'<p class="note">You already trained today. A rest day before the next session helps your joints keep up.</p>':''}
   ${w===4?'<p class="note"><span><b>Lighter week.</b> Half the sets, and stop at the number. At the end, test your best on each skill.</span></p>':''}
@@ -109,7 +109,7 @@ let wkOpen=null;
 function run(){const p=D.p.run,done=p&&R.finished(D),g=p&&R.PROGRAMS[p.id],km=D.r.reduce((n,x)=>n+x.km,0),tail=D.r.length?`<section class="sec"><h2>Your running</h2><div class="stats card"><div><b>${D.r.length}</b><span class="soft sm">run${D.r.length===1?'':'s'}</span></div><div><b>${Math.floor(R.longest(D)/60)}</b><span class="soft sm">longest, min</span></div><div><b>${km?Math.round(km*10)/10:'0'}</b><span class="soft sm">km logged</span></div></div>${[5,10].map(k=>R.best(D,k)?`<p><b>Best ${k} km:</b> ${clock(R.best(D,k))}</p>`:'').join('')}<div class="list">${D.r.slice(0,5).map(runItem).join('')}</div></section>`:'';
   if(!p||done)return`<div class="app in-v">${hero(done?`${g.n} finished`:'Run',{big:true,sub:done?'Well run. Pick what comes next.':'Pick a program. You can start at the week you’re already on.',art:runner})}${progList()}${tail}</div>`;
   const s=R.spec(D),{w,r}=R.at(p.live?p.live.i:p.i),m=R.total(s),op=wkOpen??w;
-  return`<div class="app in-v">${hero(`Run ${r+1} of 3`,{hot:true,big:true,sub:`${g.n} · Week ${w+1}${g.loop?'':` of ${g.weeks.length}`}`,art:runner,foot:`<p><b>${R.describe(s)}</b><br>5 min walk before and after${m?`, ${m} min in all`:''}</p>${btn(p.live?'runlive':'runstart',p.live?'Resume run':'Start run')}`})}
+  return`<div class="app in-v">${hero(`Run ${r+1} of 3`,{big:true,sub:`${g.n} · Week ${w+1}${g.loop?'':` of ${g.weeks.length}`}`,art:runner,foot:`<p><b>${R.describe(s)}</b><br>5 min walk before and after${m?`, ${m} min in all`:''}</p>${btn(p.live?'runlive':'runstart',p.live?'Resume run':'Start run','pri')}`})}
   <div class="over"><p>${R.tip(s)}</p><p class="soft sm">Best on a day without a strength session. On the same day, do your strength session first.</p></div>
   <section class="sec"><h2>The program</h2><ol class="lad">${g.weeks.map((x,j)=>{const on=op===j;return`<li class="${j<w?'d':j===w?'c':''}"><span class="dot">${j<w?ico('ok'):j+1}</span><div class="body"><button class="st" data-a="rweek" data-v="${j}" id="rw-${j}" aria-expanded="${on}"><b>Week ${j+1}</b><br><span class="soft sm">${[...new Set(x.map(R.describe))].join('; ')}</span></button>${on?`<div class="list">${x.map((y,q)=>{const i=j*3+q;return`<button class="row" data-a="runat" data-v="${i}" id="ra-${i}"><span><b>Run ${q+1}</b><br><span class="soft sm">${R.describe(y)}</span></span>${i<p.i?ico('ok'):i===p.i?'<span class="acc dose">Next</span>':ico('go')}</button>`}).join('')}</div>`:''}</div></li>`}).join('')}</ol>${btn('runpick','Change program')}</section>${tail}</div>`}
 
@@ -129,9 +129,9 @@ function tickRun(){if(!G||G.rec||!$('tv'))return;const l=D.p.run?.live;if(!l)ret
 /* Three beeps to run, one to walk, five at the end. */
 const signal=k=>beep(hard(k)?3:k==='end'?5:1);
 function endRun(){const rec=R.finish(D);if(!rec){save();G=null;wake(false);go('run');return toast('Nothing saved: less than 30 seconds of running')}
-  save(rec.id);G={rec};wake(false);play();tone();$('play').scrollTop=0;$('play').querySelector('h1')?.focus({preventScroll:true})}
+  save(rec.id);G={rec};wake(false);play();$('play').scrollTop=0;$('play').querySelector('h1')?.focus({preventScroll:true})}
 function runDone(){const x=G.rec,p=D.p.run,fin=R.finished(D),km=R.flat(x.run)[x.i].km;
-  return`<div>${hero(fin?`${R.PROGRAMS[x.run].n} finished`:x.ok&&km?`${km} km done`:'Run done',{hot:true,big:true,art:runner})}
+  return`<div>${hero(fin?`${R.PROGRAMS[x.run].n} finished`:x.ok&&km?`${km} km done`:'Run done',{big:true,art:runner})}
   <div class="stats pair over"><div><b>${clock(x.sec)}</b><span class="soft sm">running</span></div><div><b>${x.min}</b><span class="soft sm">minutes in all</span></div></div>
   <div class="sec grow"><h2>How did it feel?</h2>${pick('runfeel',[['easy','Easy'],['good','Good'],['hard','Too hard']],x.feel,'How did it feel')}
   <div class="row"><label for="runkm">Distance in km<br><span class="soft sm">Optional, from your watch or phone</span></label><input class="inp km" id="runkm" type="number" inputmode="decimal" min="0" max="200" step="0.01" value="${x.km||''}"></div>
@@ -172,7 +172,7 @@ function you(){return`<div class="app in-v">${hero('You',{big:true,sub:`${PLAN[D
   <p class="soft sm">Stop and step back a level if a joint hurts, and see a doctor if it persists. This app is general training information, not medical advice.</p></div>`}
 
 /* ---------- Welcome and level test ---------- */
-function welcome(){return`<div class="app flow in-v">${hero('Learn to move your own bodyweight',{hot:true,cls:'full',art:fig('planche'),foot:'<p>Ten skills from pistol squat to planche. One clear step at a time, with running programs alongside.</p>'})}
+function welcome(){return`<div class="app flow in-v">${hero('Learn to move your own bodyweight',{cls:'full',art:fig('planche'),foot:'<p>Ten skills from pistol squat to planche. One clear step at a time, with running programs alongside.</p>'})}
   <div class="sec">${btn('begin','Find my level','pri')}${accounts?btn('signin','I have an account'):''}${btn('import','I have a transfer code')}</div></div>`}
 const guess=(k,b)=>({muscleup:b.pull>=5,backlever:b.pull>=5,frontlever:b.pull>=8,onearm:b.pull>=12,planche:b.push>=20}[k]?1:0);
 function level(){const n=KEYS.length+2,i=ob.i,bar=`<div class="bar"><button class="ico" data-a="obback" id="obback" aria-label="Back">${ico('back')}</button><div class="seg" role="img" aria-label="Part ${Math.min(i+1,n)} of ${n}">${[...Array(n)].map((_,j)=>`<i class="${j<i?'d':j===i?'c':''}"></i>`).join('')}</div></div>`;
@@ -246,7 +246,7 @@ function log(k,i,v){const r=L.rx(D,k),l=logOf(k).slice();while(l.length<i)l.push
   if(L.passing(D,k)==='ask'&&(r.pv>0?v>=r.pv:L.nextSet(D,k)<0)&&!W.asked.has(k)){W.asked.add(k);show('pass',k)}}
 const turn=p=>{W.p=p;W.sel=W.val=null;play();$('play').scrollTop=0;$('play').querySelector('h1')?.focus({preventScroll:true})};
 function summary(){const{rec,prs,mobs,ups}=W.end,sets=[...rec.items,...rec.x||[]].reduce((n,i)=>n+i.sets.length,0),star=lead1(rec.ph,rec.d,rec.items.map(i=>i.k)),late=!rec.min?'<1':rec.min;
-  return`<div>${hero(`Session ${AB[rec.d]} done`,{hot:true,big:true,art:figGoal(star)})}<div class="stats over"><div><b>${sets}</b><span class="soft sm">set${sets===1?'':'s'}</span></div><div><b>${late}</b><span class="soft sm">minutes</span></div><div><b>${L.streak(D)}</b><span class="soft sm">week streak</span></div></div><div class="sec grow">${ups.length+mobs.length?`<h2>Moved up</h2><div class="list">${ups.map(({k,step})=>`<div class="row"><span><b>${S[k].st[step+1]?.[0]||'You own it'}</b><br><span class="soft sm">${S[k].n} · ${S[k].st[step+1]?`Step ${step+2}`:'Every step passed'}</span></span>${ico('ok')}</div>`).join('')}${mobs.map(({id,lv})=>`<div class="row"><span><b>${EX[id].lv[lv+1]?.n||'Every level passed'}</b><br><span class="soft sm">${EX[id].n}${EX[id].lv[lv+1]?` · Level ${lv+2}`:''}</span></span>${ico('ok')}</div>`).join('')}</div>`:''}${prs.length?`<h2>New bests</h2><div class="list">${prs.map(x=>`<div class="row"><b>${moveOf(x.k,x.step)}</b><span class="dose">${word(x.v,x.unit)}</span></div>`).join('')}</div>`:''}<p class="soft">Next up is Session ${AB[D.p.next]}. Rest a day first.</p></div><div class="dock">${btn('close','Done','pri')}</div></div>`}
+  return`<div>${hero(`Session ${AB[rec.d]} done`,{big:true,art:figGoal(star)})}<div class="stats over"><div><b>${sets}</b><span class="soft sm">set${sets===1?'':'s'}</span></div><div><b>${late}</b><span class="soft sm">minutes</span></div><div><b>${L.streak(D)}</b><span class="soft sm">week streak</span></div></div><div class="sec grow">${ups.length+mobs.length?`<h2>Moved up</h2><div class="list">${ups.map(({k,step})=>`<div class="row"><span><b>${S[k].st[step+1]?.[0]||'You own it'}</b><br><span class="soft sm">${S[k].n} · ${S[k].st[step+1]?`Step ${step+2}`:'Every step passed'}</span></span>${ico('ok')}</div>`).join('')}${mobs.map(({id,lv})=>`<div class="row"><span><b>${EX[id].lv[lv+1]?.n||'Every level passed'}</b><br><span class="soft sm">${EX[id].n}${EX[id].lv[lv+1]?` · Level ${lv+2}`:''}</span></span>${ico('ok')}</div>`).join('')}</div>`:''}${prs.length?`<h2>New bests</h2><div class="list">${prs.map(x=>`<div class="row"><b>${moveOf(x.k,x.step)}</b><span class="dose">${word(x.v,x.unit)}</span></div>`).join('')}</div>`:''}<p class="soft">Next up is Session ${AB[D.p.next]}. Rest a day first.</p></div><div class="dock">${btn('close','Done','pri')}</div></div>`}
 
 /* ---------- Bottom sheets ---------- */
 const show=(n,v)=>{sheet=[n,v];drawSheet()},hide=()=>{sheet=null;drawSheet()};
@@ -286,8 +286,8 @@ function draw(moved=false){const[r,a]=route(),f=document.activeElement?.id,y=scr
   $('nav').hidden=!tabs||busy();$('nav').innerHTML=`<div>${TABS.map(([v,t])=>`<a href="#/${v}"${r===v||v==='skills'&&r==='skill'?' aria-current="page"':''}>${ico(v)}${t}</a>`).join('')}</div>`;
   play();tone();document.body.style.overflow=busy()?'hidden':'';
   if(moved){scrollTo(0,0);if(!first)(busy()?$('play'):$('app')).querySelector('h1')?.focus({preventScroll:true})}else{scrollTo(0,y);if(f)$(f)?.focus({preventScroll:true})}first=false}
-/* The phone's status bar takes the colour at the top of the screen, so the hero runs to the edge. */
-const tone=()=>{const h=document.querySelector(busy()?'#play .hot':'#app .hot')||document.documentElement,c=getComputedStyle(h).backgroundColor;for(const m of document.querySelectorAll('meta[name=theme-color]'))m.content=c};
+/* The phone's status bar takes the page background, also when the theme is set in the app. */
+const tone=()=>{const c=getComputedStyle(document.documentElement).backgroundColor;for(const m of document.querySelectorAll('meta[name=theme-color]'))m.content=c};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>tone());
 const theme=()=>{if(prefs.theme==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=prefs.theme};
 const go=(h)=>{if(location.hash==='#/'+h)draw(true);else nav(h)};
@@ -348,7 +348,7 @@ hold(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'hold',k,i:W.sel??L.nextSet(D,k),
 prac(){const k=pages()[W.p],r=L.rx(D,k);W.t={m:'prac',k,i:W.sel??L.nextSet(D,k),t0:Date.now(),len:60*Math.max(1,W.val??r.t)};play()},
 stop(){const t=W.t,e=(Date.now()-t.t0)/1000;W.t=null;if(t.m==='hold'&&e>=4)log(t.k,t.i,Math.floor(e-3));else if(t.m==='prac'&&e>=30)log(t.k,t.i,Math.max(1,Math.round(e/60)));else play()},
 skip(){W.t=null;play()},plus(){W.t.len+=30;play()},
-finish(){hide();const r=L.finish(D);if(!r)return;save(r.rec.id);W.t=null;W.end=r;play();tone();$('play').scrollTop=0},close(){go('today')}};
+finish(){hide();const r=L.finish(D);if(!r)return;save(r.rec.id);W.t=null;W.end=r;play();$('play').scrollTop=0},close(){go('today')}};
 /* Read from the live list: a sync can replace it while the summary is open. */
 const keepKm=()=>{const x=D.r.find(y=>y.id===G.rec.id);if(x)G.rec=x;G.rec.km=Math.round(Math.max(0,Math.min(200,Number(String($('runkm').value).replace(',','.'))||0))*100)/100};
 let holdT;const letGo=()=>{clearTimeout(holdT);$('unlock')?.classList.remove('held')},free=()=>{if(G?.lock){G.lock=false;play()}};
