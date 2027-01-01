@@ -20,7 +20,7 @@ Every screen follows these, in this order. When two clash, the earlier one wins.
 
 ## Movement demos
 
-`js/motion.js` animates the stick figure for a step: each move is a `pose(s)` from the start (0) to the end (1) of a rep, and the file turns it into a looping SVG. Steps without a move keep their still drawing from `js/figures.js`. So far only the pistol squat has them.
+Every exercise has a looping stick-figure demo. `js/moves.js` holds the key poses, `js/motion.js` blends them, keeps limb lengths fixed and writes the SVG. A new exercise needs an entry in `js/moves.js`, and `test/motion.test.js` fails without one. Small still pictures come from `js/figures.js`.
 
 ## Form check
 
