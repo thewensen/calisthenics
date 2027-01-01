@@ -62,6 +62,7 @@ body::before,.play>div::before{content:"";position:fixed;z-index:-1;inset:0;poin
 .bar>.chips,.card>.chips{margin:0;padding:0}.card>.chips .chip{flex:1 0 auto;padding:0 8px}
 .fig{fill:none;stroke:currentColor;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round;display:block;width:100%}
 .fig .gear{stroke:var(--gear,var(--acc));stroke-width:3}.fig .far{stroke-width:5;opacity:.45}.fig .head{fill:currentColor;stroke:none}
+.demo{display:block;position:relative;width:100%}.art .demo{width:auto;height:100%}.demo.off .fig{opacity:.4}.demo.off::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:32px;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
 .f160{width:160px;margin:auto}.f120{width:120px}.f88{width:88px;flex:none}
 /* rows */
 .list>*{border-bottom:1px solid var(--line)}.list>*:last-child{border:0}

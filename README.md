@@ -18,6 +18,10 @@ Every screen follows these, in this order. When two clash, the earlier one wins.
 5. Layered glass: cards, then floating panels and docks, then the bottom sheet.
 6. Ambient light: warm by default, cool while resting or walking.
 
+## Movement demos
+
+`js/motion.js` animates the stick figure for a step: each move is a `pose(s)` from the start (0) to the end (1) of a rep, and the file turns it into a looping SVG. Steps without a move keep their still drawing from `js/figures.js`. So far only the pistol squat has them.
+
 ## Form check
 
 `js/form.js` holds the scoring, `js/camera.js` the screen. Body tracking is MediaPipe Tasks Vision 1.5.0 with the Pose Landmarker lite model (both Apache 2.0), kept in `js/vendor/pose/` so it loads from this site. Video is read on the phone and never uploaded. MediaPipe tries to send usage counts to Google; the Content-Security-Policy in `index.html` blocks that, so don’t add Google hosts to `connect-src`.
