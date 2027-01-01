@@ -50,9 +50,22 @@ const build=draw=>(gear,o,keys,beat=REP)=>{const pose=s=>draw(o,blend(keys,s));l
     const x0=Math.min(...xs)-4,x1=Math.max(...xs)+4,y0=Math.min(...ys)-4,y1=Math.max(...ys)+4,z=Math.max(104,x1-x0,y1-y0),h=Math.max(64,y1-y0);return view=[(x0+x1-z)/2,y1-h,z,h].map(n=>+n.toFixed(1)).join(' ')}}};
 export const fromSide=build(side),fromFront=build(front);
 
-const N=12,ease=s=>Math.acos(1-2*s)/Math.PI,BEATS=[...Array(N+1).keys()].map(i=>i/N);
-const frames=([go,stay,back,rest])=>[...BEATS.map(s=>[s,ease(s)*go]),...BEATS.map(s=>[1-s,go+stay+ease(s)*back]),[0,go+stay+back+rest]];
-/* The drawing as SVG. Without run it stays still at the end of the rep. */
-export const animate=(m,run=true)=>{const fr=frames(m.beat),all=fr.at(-1)[1],times=run?fr.map(f=>+(f[1]/all).toFixed(4)).join(';'):'',ps=run?fr.map(([s])=>m.pose(s)):[],e=m.pose(1),fix=n=>n.toFixed(1);
-  const an=(a,f)=>run?`<animate attributeName="${a}" dur="${+all.toFixed(2)}s" repeatCount="indefinite" keyTimes="${times}" values="${ps.map(f).join(';')}"/>`:'';
-  return`<svg class="fig" viewBox="${m.view}" aria-hidden="true"><path class="gear" d="${m.gear}"/>${e.far?`<path class="far" d="${e.far}">${an('d',p=>p.far)}</path>`:''}${e.extra?`<path class="gear" d="${e.extra}">${an('d',p=>p.extra)}</path>`:''}<path d="${e.body}">${an('d',p=>p.body)}</path><circle class="head" cx="${fix(e.head[0])}" cy="${fix(e.head[1])}" r="7">${an('cx',p=>fix(p.head[0]))}${an('cy',p=>fix(p.head[1]))}</circle></svg>`};
+/* Where a rep is, from 0 to 1, a number of seconds after it began. */
+export const length=m=>m.beat.reduce((a,b)=>a+b,0);
+export const at=(m,sec)=>{const[go,stay,back]=m.beat,t=sec%length(m),smooth=x=>(1-Math.cos(Math.PI*x))/2;return t<go?smooth(t/go):t<go+stay?1:t<go+stay+back?1-smooth((t-go-stay)/back):0};
+/* The drawing as SVG at one moment, and the same drawing moved on to another. */
+const fix=n=>n.toFixed(1);
+export const draw=(m,s)=>{const e=m.pose(s);
+  return`<svg class="fig" viewBox="${m.view}" aria-hidden="true"><path class="gear" d="${m.gear}"/>${e.far?`<path class="far" data-p="far" d="${e.far}"/>`:''}${e.extra?`<path class="gear" data-p="extra" d="${e.extra}"/>`:''}<path data-p="body" d="${e.body}"/><circle class="head" cx="${fix(e.head[0])}" cy="${fix(e.head[1])}" r="7"/></svg>`};
+const redraw=(svg,m,s)=>{const e=m.pose(s);for(const p of svg.querySelectorAll('[data-p]'))p.setAttribute('d',e[p.dataset.p]);const c=svg.querySelector('.head');c.setAttribute('cx',fix(e.head[0]));c.setAttribute('cy',fix(e.head[1]))};
+/* Plays every .demo on the page from the moment it appears. SVG's own <animate> is not used: on iPhone it stayed stopped
+   when added to a page that was already open. Each demo keeps its place when the screen around it is drawn again. */
+export const playDemos=movesOf=>{const clock=new Map();let on=0,last=0;
+  const tick=now=>{const dt=Math.min(.1,(now-last)/1000);last=now;
+    const box=new Map([...document.querySelectorAll('.demo')].map(e=>[e,e.getBoundingClientRect()]).filter(([,r])=>r.width)),els=[...box.keys()],seen=new Set(els.map(e=>e.dataset.v));for(const k of clock.keys())if(!seen.has(k))clock.delete(k);
+    const live=els.filter(e=>!e.classList.contains('off')&&!e.closest('[inert]')),near=live.filter(e=>box.get(e).bottom>0&&box.get(e).top<innerHeight);
+    for(const k of new Set(near.map(e=>e.dataset.v)))clock.set(k,(clock.get(k)??-dt)+dt);
+    for(const e of near){const ms=movesOf(e.dataset.v);e.querySelectorAll('svg').forEach((g,i)=>redraw(g,ms[i],at(ms[i],clock.get(e.dataset.v))))}
+    on=live.length?requestAnimationFrame(tick):0};
+  const wake=()=>{if(!on){last=performance.now();on=requestAnimationFrame(tick)}};
+  new MutationObserver(wake).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','inert','open']});wake()};

@@ -6,7 +6,7 @@ import * as R from './run.js';
 import {warmup} from './warmup.js';
 import {checkFor} from './form.js';
 import {drawing,middle} from './figures.js';
-import {demo} from './moves.js';
+import {demo,startDemos} from './moves.js';
 import {M,recent,upcoming,shade,bodyMap} from './muscles.js';
 import {D,user,accounts,state,prefs,savePrefs,save,sync,boot,watch,signUp,signIn,signOut,deleteAccount,resetEmail,newPassword,message} from './store.js';
 
@@ -58,7 +58,7 @@ const lead1=(ph,d,keys)=>keys.includes(LEAD[ph][d])?LEAD[ph][d]:keys.find(k=>S[k
 /* Session cards show the finished skill, not the step being trained. */
 /* The moving version of a drawing. Tap to pause or play; it starts still for people who ask for less motion. */
 const calm=matchMedia('(prefers-reduced-motion: reduce)'),demoName=on=>on?'Pause the demo':'Play the demo';
-const showDemo=key=>`<button class="demo${calm.matches?' off':''}" data-a="demo" data-v="${key}" id="demo-${key.replace(/\W/g,'-')}" aria-label="${demoName(!calm.matches)}">${demo(key,!calm.matches)}</button>`;
+const showDemo=key=>`<button class="demo${calm.matches?' off':''}" data-a="demo" data-v="${key}" id="demo-${key.replace(/\W/g,'-')}" aria-label="${demoName(!calm.matches)}">${demo(key,calm.matches?1:0)}</button>`;
 const moving=(k,i)=>showDemo(S[k]?k+':'+i:(F[k]&&num(D.p.base[k])<1?k+'0':k)+':0'),exDemo=(id,lv)=>showDemo(`x-${id}:${lv}`),warmDemo=x=>showDemo(x.id.startsWith('easy-')?'easy:'+x.n:'w-'+x.id);
 const figGoal=k=>fig(k,null,true).replace('viewBox="0 0 100 82"',`viewBox="${middle(drawing(k))-50} 0 100 82"`);
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),restLine=r=>r.kind==='bal'?'':`Rest ${clock(r.rest)} between sets`;
@@ -241,6 +241,7 @@ function tickT(){const t=W?.t;if(!t||!$('tv'))return;if(t.m==='ex')return tickEx
   if(t.m==='hold'){const s=Math.floor(e-3);if(s<0){$('tv').textContent=Math.ceil(3-e);$('tl').textContent='Get into position';arc(0)}else{if(!t.a){t.a=1;beep()}$('tv').textContent=s;$('tl').textContent=s>=t.goal?'Target reached':`Hold for ${t.goal} s`;arc((e-3)/t.goal);if(s>=t.goal&&t.a===1){t.a=2;beep(2)}}return}
   const left=Math.ceil(t.len-e);if(left<=0){W.t=null;beep(3);if(t.m==='prac')log(t.k,t.i,Math.round(t.len/60));else play();return}
   $('tv').textContent=clock(left);$('tl').textContent=t.m==='rest'?(t.next||'Rest'):'Balance practice';arc((t.len-e)/t.len)}
+startDemos();
 setInterval(()=>G?tickRun():tickT(),200);
 const nameable=k=>!!(S[k]||F[k]||X[k]);
 /* Save a set, start the rest, and move on by itself once the exercise has no sets left. */
@@ -302,7 +303,7 @@ const wipe=()=>{D.p.draft=null;W=null;wake(false)};
 const readBase=(pre,o)=>{for(const k in F)if($(pre+k))o[k]=Math.min(300,num($(pre+k).value))};
 const A={
 go(){nav('workout')},
-demo(v,b){const on=b.classList.toggle('off')===false;if(!b.querySelector('animate'))b.innerHTML=demo(v);else for(const s of b.querySelectorAll('svg'))on?s.unpauseAnimations():s.pauseAnimations();b.setAttribute('aria-label',demoName(on))},
+demo(v,b){const on=b.classList.toggle('off')===false;b.setAttribute('aria-label',demoName(on))},
 day(v){D.p.next=+v;save();draw()},info(v){show('info',v)},exinfo(v){show('ex',v)},hide,
 phase(v){undoable('Plan changed',()=>{D.p.phase=v;D.p.next=0;D.p.block=Date.now()})},
 filt(v){filt=v;draw()},form(v){formFrom=route()[0]==='today'?'today':'skills';hide();nav('form'+(v?'/'+v:''))},skill(v){hide();nav('skill/'+v)},back(){nav('skills')},step(v){const i=L.idx(D,route()[1]),on=open===null?i===+v:open===+v;open=on?-1:+v;draw()},

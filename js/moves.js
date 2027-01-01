@@ -1,5 +1,5 @@
 /* Every demo in the app, by exercise. See motion.js for what the fields mean. */
-import {fromSide as S,fromFront as T,line,dir,animate,REP,PULL,HOLD,SLOW,EVEN} from './motion.js';
+import {fromSide as S,fromFront as T,line,dir,draw,playDemos,REP,PULL,HOLD,SLOW,EVEN} from './motion.js';
 const FLOOR='M10 78H94',WIDE='M-8 78H104',dot=(x,y)=>`M${x-2} ${y}a2 2 0 1 0 4 0a2 2 0 1 0 -4 0`,HUNG=dot(50,10)+'M50 8V-8M36 -8H64',LOW='M10 78H94M38 57H54M46 57V78',BLOCK='M10 78H94M39 66H55M47 66V78';
 const ring=(x,y,r=5)=>`M${(x-r).toFixed(1)} ${y.toFixed(1)}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`;
 const plate=j=>line(j.H,[j.H[0],j.H[1]+28])+line([j.H[0]-12,j.H[1]+28],[j.H[0]+12,j.H[1]+28]);
@@ -150,4 +150,5 @@ export const EASYMOVES={
 const list=m=>m?Array.isArray(m)?m:[m]:[];
 /* A short name for each kind of demo: k:step, x-id:level, w-id or easy:name. */
 export const movesFor=key=>{const[k,i]=key.split(':');return list(k==='easy'?EASYMOVES[i]:k.startsWith('x-')?EXTRAS[k.slice(2)]?.[i]:k.startsWith('w-')?WARM[k.slice(2)]:MOVES[k]?.[i])};
-export const demo=(key,run=true)=>movesFor(key).map(m=>animate(m,run)).join('');
+export const demo=(key,s=0)=>movesFor(key).map(m=>draw(m,s)).join('');
+export const startDemos=()=>playDemos(movesFor);
